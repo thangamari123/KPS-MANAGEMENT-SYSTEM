@@ -1,0 +1,12 @@
+DAILY STATUS REPORT – Billing-Party-wise / Consignee-wise,,,,,,,,,,,K  P  S
+"Pick the filters (yellow) – the DSR builds automatically. ""Export this DSR"" saves the picked Billing Party / Consignee as an Excel file to send to the customer.",,,,,,,,,,,DELIVERING SMILES
+,,,,,,,,,,,
+FILTERS,,,,,,,,,,,
+DSR By,,Billing Party,,,,,,,,,
+"=IF($C$5=""Consignee"",""Consignee"",""Billing Party"")",,(All Billing Parties),,,,,,,,,
+Job Type,,All,,,,,,,,,
+Mode,,All,,,,,,,,,
+Status,,Live,,,,,,,,,
+Customer CS (blank = all),,,,,,,,,,,
+View,,Customer DSR,,,,,,,,,
+"Click Refresh from Master on HOME, then pick the filters above.",,,,,,,,,,,

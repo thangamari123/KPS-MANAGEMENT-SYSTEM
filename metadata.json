@@ -1,0 +1,6 @@
+{
+  "name": "KPS Logistics Management System",
+  "description": "Phase 1 centralized logistics operations, Import/Export job registers, DSR, KPI/KRA management, operational reporting, and E-Royal/Tally sync monitoring prototype for KPS Logistics.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

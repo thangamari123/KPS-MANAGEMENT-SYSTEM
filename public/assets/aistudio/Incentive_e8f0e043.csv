@@ -1,0 +1,8 @@
+Incentive – Team Payout for Review Period,,,,,,,,
+"Yellow = you type the Base Incentive (₹). Score, Performance and Payout follow the period picked on the Dashboard (B4).",,,,,,,,
+,,,,,,,,
+Employee / Team,Dept,Review Period,Base Incentive Amount (₹),Total KPI Score %,Performance Level,Payout %,Final Incentive (₹),Remarks
+Pricing,Pricing,=Dashboard!$B$4,,"=IFERROR(SUMIF('KPI Settings'!$A$5:$A$16,B5,'KPI Settings'!$I$5:$I$16)/SUMPRODUCT(('KPI Settings'!$A$5:$A$16=B5)*ISNUMBER('KPI Settings'!$G$5:$G$16)*'KPI Settings'!$H$5:$H$16),"""")",<openpyxl.worksheet.formula.ArrayFormula object at 0x7f2914072b40>,<openpyxl.worksheet.formula.ArrayFormula object at 0x7f2914072ba0>,"=IF(OR(D5="""",G5=""""),"""",D5*G5)",
+Customer Service,Customer Service,=Dashboard!$B$4,,"=IFERROR(SUMIF('KPI Settings'!$A$5:$A$16,B6,'KPI Settings'!$I$5:$I$16)/SUMPRODUCT(('KPI Settings'!$A$5:$A$16=B6)*ISNUMBER('KPI Settings'!$G$5:$G$16)*'KPI Settings'!$H$5:$H$16),"""")",<openpyxl.worksheet.formula.ArrayFormula object at 0x7f2914072c60>,<openpyxl.worksheet.formula.ArrayFormula object at 0x7f2914072cc0>,"=IF(OR(D6="""",G6=""""),"""",D6*G6)",
+BL Team / Operations,Operations,=Dashboard!$B$4,,"=IFERROR(SUMIF('KPI Settings'!$A$5:$A$16,B7,'KPI Settings'!$I$5:$I$16)/SUMPRODUCT(('KPI Settings'!$A$5:$A$16=B7)*ISNUMBER('KPI Settings'!$G$5:$G$16)*'KPI Settings'!$H$5:$H$16),"""")",<openpyxl.worksheet.formula.ArrayFormula object at 0x7f2914072d20>,<openpyxl.worksheet.formula.ArrayFormula object at 0x7f2914072d80>,"=IF(OR(D7="""",G7=""""),"""",D7*G7)",
+Total,,,=SUM(D5:D7),,,,=SUM(H5:H7),

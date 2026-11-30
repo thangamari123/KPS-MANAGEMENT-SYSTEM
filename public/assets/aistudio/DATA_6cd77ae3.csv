@@ -1,0 +1,15 @@
+Job No,Job Date,Executive,Emp Code,Customer (Consignee / Exporter),Customer Code,"Billing Party / Client
+(blank = same as consignee)",Client Code,Shipper,Material,Origin,Qty,No of Cont,BL / AWB No,Doc Rec Date,ETA / Arrival Date,Inward Date,Scanning,BOE / SB No,BOE / SB Date,OOC Date,Delivery / Empty Return Date,CFS,Docs to Accounts Date,Buy (₹),Sell (₹),Service Invoice No,Invoice Date,Invoice Amount (₹),Doc Dispatch Date,Internal Remarks,"DSR Remarks
+(shown to customer)",Job Status,GP (₹),"Import TAT Days
+(BOE → Docs to A/c)",Import TAT Status,"Finance TAT Days
+(Docs → Invoice)",Finance TAT Status,Overall TAT Days,Overall TAT Status,"Clearance Days
+(BOE → OOC)","Delivery Days
+(OOC → Delivery)","Job Ref Date
+(Job › Doc Rec › BOE)",Job Month,FY Start Year,DSR Group,"DSR Pick
+(calculated in KPS_DSR file)",Data Check,Invoice Month,"In CEO Period
+(job date)","In KPI Period
+(calculated in KPS_KPI file)","In CEO Period
+(invoice date)",Source,"Mode
+(SEA / AIR)","Job Type
+(Import / Export)",Customer CS,Sales / Account Owner,Owner Emp Code,Commercial Invoice No,Commercial Invoice Date,LEO Date,EGM No,EGM Date,Port / Location Code,"Export Status
+(Live / Completed)",Error Code / Stage Remarks,Stuffing Date,Port of Loading,Port of Discharge / Destination,Container No(s),Vessel / Voyage / Flight,ETD / Sailing Date,Shipping Line / Airline,DSR Billing Party,DSR Consignee
