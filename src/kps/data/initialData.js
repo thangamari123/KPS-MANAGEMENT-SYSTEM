@@ -3,6 +3,9 @@
 
 import excelSeed from './excelSeedData.json';
 import { DEFAULT_TAT_CONFIG } from '../utils/calculations.js';
+import { DEFAULT_FF_INCENTIVE_BANDS, DEFAULT_FF_TAT_LIMITS } from '../utils/ffCalculations.js';
+import { DEFAULT_OPS_KPIS, DEFAULT_OPS_KRAS } from '../utils/kpiKraEngine.js';
+import { createSampleDoDeposits, createSampleTransportFleet } from './managementSampleData.js';
 
 export const STORAGE_KEY = 'kps_logistics_phase1_excel_v2';
 export const AUTH_STORAGE_KEY = 'kps_logistics_phase1_auth_v1';
@@ -43,6 +46,7 @@ const DEFAULT_SETTINGS = {
     goalWithinTatPct: 95,
   },
   tatConfig: { ...DEFAULT_TAT_CONFIG },
+  ffTatLimits: { ...DEFAULT_FF_TAT_LIMITS },
 };
 
 export function createInitialData() {
@@ -57,7 +61,13 @@ export function createInitialData() {
     officeOverheads: clone(excelSeed.officeOverheads),
     jobIndirectExpenses: clone(excelSeed.jobIndirectExpenses),
     ffKpis: clone(excelSeed.ffKpis),
-    incentiveBands: clone(excelSeed.incentiveBands),
+    opsKpis: clone(DEFAULT_OPS_KPIS),
+    opsKras: clone(DEFAULT_OPS_KRAS),
+    incentiveBands:
+      Array.isArray(excelSeed.incentiveBands) &&
+      excelSeed.incentiveBands.some((b) => b.performance === 'Excellent')
+        ? clone(excelSeed.incentiveBands)
+        : clone(DEFAULT_FF_INCENTIVE_BANDS),
     slaParameters: clone(excelSeed.slaParameters),
     ffIncentives: clone(excelSeed.ffIncentives),
     dsrColumnsImport: clone(excelSeed.dsrColumnsImport),
@@ -66,6 +76,8 @@ export function createInitialData() {
     billingParties: clone(excelSeed.billingParties),
     employees: clone(excelSeed.employees),
     departments: clone(excelSeed.departments),
+    doDeposits: createSampleDoDeposits(),
+    transportFleet: createSampleTransportFleet(),
     sourceAudit: clone(excelSeed.sourceAudit),
     importLogs: [
       {

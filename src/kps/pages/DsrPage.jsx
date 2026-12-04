@@ -1,5 +1,5 @@
-import React, { useState, useMemo, useEffect } from 'react';
-import { useApp } from '../context/AppContext.jsx';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
+import { useApp, normalizeDsrSegment } from '../context/AppContext.jsx';
 import { PageHeader, StatusLabel, EmptyState, PaginationBar, SortableTh } from '../components/CommonUI.jsx';
 import {
   REFERENCE_TODAY,
@@ -8,7 +8,8 @@ import {
   isDateInRange,
   exportToCsv,
 } from '../utils/formatters.js';
-import { IconDownload, IconPrint, IconSearch } from '../components/Icons.jsx';
+import { IconDownload, IconPrint, IconSearch, IconChevronLeft } from '../components/Icons.jsx';
+import { FileSpreadsheet } from 'lucide-react';
 
 // Maps DSR_COLUMNS Master column names to actual fields on normalized Import / Export records
 function getDsrFieldValue(job, masterColumn, dateFmt) {
@@ -112,42 +113,394 @@ export default function DsrPage() {
     data,
     computedImportJobs,
     computedExportJobs,
+    unifiedDsrJobs: unifiedJobs,
     navParams,
     clearNavParams,
+    navigateTo,
+    getSavedPageFilters,
+    savePageFilters,
+    syncDsrUrlParams,
     setSelectedJobModal,
     updateDsrColumn,
     notify,
   } = useApp();
 
-  const [tab, setTab] = useState('Import'); // 'Import' | 'Export' | 'Columns'
-  const [viewMode, setViewMode] = useState('Customer DSR'); // 'Customer DSR' | 'Internal'
-  const [dateMode, setDateMode] = useState('all'); // 'all' | 'single' | 'range'
-  const [reportDate, setReportDate] = useState(REFERENCE_TODAY);
-  const [fromDate, setFromDate] = useState('2026-10-01');
-  const [toDate, setToDate] = useState(REFERENCE_TODAY);
-  const [customerFilter, setCustomerFilter] = useState('All');
-  const [billingPartyFilter, setBillingPartyFilter] = useState('All');
-  const [execFilter, setExecFilter] = useState('All');
-  const [dsrGroupFilter, setDsrGroupFilter] = useState('All'); // 'All' | 'Live' | 'Cleared' | status
-  const [search, setSearch] = useState('');
-  const [sortConfig, setSortConfig] = useState({ key: 'jobRefDate', direction: 'desc' });
-  const [page, setPage] = useState(1);
-  const [colConfigType, setColConfigType] = useState('Import');
+  const resolveTabFromParam = useCallback((rawTab, seg = 'All') => {
+    if (rawTab === 'customer' || rawTab === 'customer-dsr') return 'CustomerDSR';
+    if (rawTab === 'billing' || rawTab === 'billing-party-dsr') return 'BillingPartyDSR';
+    if (rawTab === 'CustomerDSR' || rawTab === 'BillingPartyDSR' || rawTab === 'Import' || rawTab === 'Export' || rawTab === 'Columns') {
+      return rawTab;
+    }
+    if (seg === 'Import') return 'Import';
+    if (seg === 'Export') return 'Export';
+    return 'CustomerDSR';
+  }, []);
+
+  const [initialBoot] = useState(() => {
+    if (navParams?.restoreFilters) {
+      const saved = getSavedPageFilters('dsr');
+      if (saved) return saved;
+    }
+    if (navParams && !navParams.restoreFilters) {
+      if (navParams._resetGeneral) {
+        return {
+          segmentContext: 'All',
+          originPage: null,
+          tab: 'CustomerDSR',
+          viewMode: 'Customer DSR',
+          dateMode: 'all',
+          reportDate: REFERENCE_TODAY,
+          fromDate: '',
+          toDate: '',
+          customerFilter: 'All',
+          billingPartyFilter: 'All',
+          execFilter: 'All',
+          dsrGroupFilter: 'All',
+          sourceScopeFilter: 'All',
+          search: '',
+          colConfigType: 'Import',
+        };
+      }
+      const seg = normalizeDsrSegment(navParams.segment);
+      const nextTab = resolveTabFromParam(navParams.tab, seg);
+      const hasRangeDates = Boolean(navParams.fromDate || navParams.toDate);
+      const nextDateMode =
+        navParams.dateMode === 'single' && navParams.reportDate
+          ? 'single'
+          : navParams.dateMode === 'range' || hasRangeDates
+          ? 'range'
+          : 'all';
+      return {
+        segmentContext: seg,
+        originPage: navParams.origin || (seg === 'Import' ? 'import-jobs' : seg === 'Export' ? 'export-jobs' : null),
+        tab: nextTab,
+        viewMode: navParams.viewMode === 'Internal' ? 'Internal' : 'Customer DSR',
+        dateMode: nextDateMode,
+        reportDate: navParams.reportDate || REFERENCE_TODAY,
+        fromDate: navParams.fromDate !== undefined ? navParams.fromDate : '',
+        toDate: navParams.toDate !== undefined ? navParams.toDate : '',
+        customerFilter: navParams.customerName || 'All',
+        billingPartyFilter: navParams.billingParty || 'All',
+        execFilter: navParams.execName || 'All',
+        dsrGroupFilter: navParams.dsrGroup || 'All',
+        sourceScopeFilter: navParams.sourceScope || 'All',
+        search: navParams.search || '',
+        colConfigType: seg === 'Export' || nextTab === 'Export' ? 'Export' : 'Import',
+      };
+    }
+    return {
+      segmentContext: 'All',
+      originPage: null,
+      tab: 'CustomerDSR',
+      viewMode: 'Customer DSR',
+      dateMode: 'all',
+      reportDate: REFERENCE_TODAY,
+      fromDate: '2026-10-01',
+      toDate: REFERENCE_TODAY,
+      customerFilter: 'All',
+      billingPartyFilter: 'All',
+      execFilter: 'All',
+      dsrGroupFilter: 'All',
+      sourceScopeFilter: 'All',
+      search: '',
+      colConfigType: 'Import',
+    };
+  });
+
+  const [segmentContext, setSegmentContext] = useState(initialBoot.segmentContext); // 'All' | 'Import' | 'Export'
+  const [originPage, setOriginPage] = useState(initialBoot.originPage); // 'import-jobs' | 'export-jobs' | null
+  const [tab, setTab] = useState(initialBoot.tab); // 'CustomerDSR' | 'BillingPartyDSR' | 'Import' | 'Export' | 'Columns'
+  const [viewMode, setViewMode] = useState(initialBoot.viewMode); // 'Customer DSR' | 'Internal'
+  const [dateMode, setDateMode] = useState(initialBoot.dateMode); // 'all' | 'single' | 'range'
+  const [reportDate, setReportDate] = useState(initialBoot.reportDate);
+  const [fromDate, setFromDate] = useState(initialBoot.fromDate);
+  const [toDate, setToDate] = useState(initialBoot.toDate);
+  const [customerFilter, setCustomerFilter] = useState(initialBoot.customerFilter);
+  const [billingPartyFilter, setBillingPartyFilter] = useState(initialBoot.billingPartyFilter);
+  const [execFilter, setExecFilter] = useState(initialBoot.execFilter);
+  const [dsrGroupFilter, setDsrGroupFilter] = useState(initialBoot.dsrGroupFilter); // 'All' | 'Live' | 'Cleared' | status
+  const [sourceScopeFilter, setSourceScopeFilter] = useState(initialBoot.sourceScopeFilter); // 'All' | 'Import CHA' | 'Export CHA' | 'Freight Forwarding'
+  const [search, setSearch] = useState(initialBoot.search);
+  const [sortConfig, setSortConfig] = useState(initialBoot.sortConfig || { key: 'jobRefDate', direction: 'desc' });
+  const [page, setPage] = useState(initialBoot.page || 1);
+  const [colConfigType, setColConfigType] = useState(initialBoot.colConfigType);
 
   useEffect(() => {
-    if (navParams?.tab) {
-      setTab(navParams.tab);
+    if (!navParams) return;
+    if (navParams.restoreFilters) {
+      const saved = getSavedPageFilters('dsr');
+      if (saved) {
+        setSegmentContext(saved.segmentContext || 'All');
+        setOriginPage(saved.originPage || null);
+        setTab(saved.tab || 'CustomerDSR');
+        setViewMode(saved.viewMode || 'Customer DSR');
+        setDateMode(saved.dateMode || 'all');
+        setReportDate(saved.reportDate || REFERENCE_TODAY);
+        setFromDate(saved.fromDate || '');
+        setToDate(saved.toDate || '');
+        setCustomerFilter(saved.customerFilter || 'All');
+        setBillingPartyFilter(saved.billingPartyFilter || 'All');
+        setExecFilter(saved.execFilter || 'All');
+        setDsrGroupFilter(saved.dsrGroupFilter || 'All');
+        setSourceScopeFilter(saved.sourceScopeFilter || 'All');
+        setSearch(saved.search || '');
+        setSortConfig(saved.sortConfig || { key: 'jobRefDate', direction: 'desc' });
+        setPage(saved.page || 1);
+        setColConfigType(saved.colConfigType || 'Import');
+      }
       clearNavParams();
+      return;
     }
-  }, [navParams, clearNavParams]);
+
+    if (navParams._resetGeneral) {
+      setSegmentContext('All');
+      setOriginPage(null);
+      setTab('CustomerDSR');
+      setViewMode('Customer DSR');
+      setDateMode('all');
+      setReportDate(REFERENCE_TODAY);
+      setFromDate('');
+      setToDate('');
+      setCustomerFilter('All');
+      setBillingPartyFilter('All');
+      setExecFilter('All');
+      setDsrGroupFilter('All');
+      setSourceScopeFilter('All');
+      setSearch('');
+      setPage(1);
+      clearNavParams();
+      return;
+    }
+
+    const seg = normalizeDsrSegment(navParams.segment);
+    const nextTab = resolveTabFromParam(navParams.tab, seg);
+    setSegmentContext(seg);
+    setOriginPage(navParams.origin || (seg === 'Import' ? 'import-jobs' : seg === 'Export' ? 'export-jobs' : null));
+    setTab(nextTab);
+    if (navParams.viewMode) setViewMode(navParams.viewMode);
+    else setViewMode('Customer DSR');
+
+    const hasRangeDates = Boolean(navParams.fromDate || navParams.toDate);
+    if (navParams.dateMode === 'single' && navParams.reportDate) {
+      setDateMode('single');
+      setReportDate(navParams.reportDate);
+      setFromDate('');
+      setToDate('');
+    } else if (navParams.dateMode === 'range' || hasRangeDates) {
+      setDateMode('range');
+      setFromDate(navParams.fromDate || '');
+      setToDate(navParams.toDate || '');
+    } else {
+      setDateMode('all');
+      setFromDate('');
+      setToDate('');
+    }
+
+    setCustomerFilter(navParams.customerName || 'All');
+    setBillingPartyFilter(navParams.billingParty || 'All');
+    setExecFilter(navParams.execName || 'All');
+    setDsrGroupFilter(navParams.dsrGroup || 'All');
+    setSourceScopeFilter(navParams.sourceScope || 'All');
+    setSearch(navParams.search || '');
+    if (seg === 'Export' || nextTab === 'Export') setColConfigType('Export');
+    else if (seg === 'Import' || nextTab === 'Import') setColConfigType('Import');
+    setPage(1);
+    clearNavParams();
+  }, [navParams, clearNavParams, getSavedPageFilters, resolveTabFromParam]);
+
+  useEffect(() => {
+    const filterSnapshot = {
+      segmentContext,
+      originPage,
+      tab,
+      viewMode,
+      dateMode,
+      reportDate,
+      fromDate,
+      toDate,
+      customerFilter,
+      billingPartyFilter,
+      execFilter,
+      dsrGroupFilter,
+      sourceScopeFilter,
+      search,
+      sortConfig,
+      page,
+      colConfigType,
+    };
+    savePageFilters('dsr', filterSnapshot);
+    if (!navParams) {
+      syncDsrUrlParams({
+        segment: segmentContext,
+        tab,
+        origin: originPage,
+        viewMode,
+        dateMode,
+        reportDate,
+        fromDate,
+        toDate,
+        customerName: customerFilter,
+        billingParty: billingPartyFilter,
+        execName: execFilter,
+        dsrGroup: dsrGroupFilter,
+        sourceScope: sourceScopeFilter,
+        search,
+      });
+    }
+  }, [
+    savePageFilters,
+    syncDsrUrlParams,
+    navParams,
+    segmentContext,
+    originPage,
+    tab,
+    viewMode,
+    dateMode,
+    reportDate,
+    fromDate,
+    toDate,
+    customerFilter,
+    billingPartyFilter,
+    execFilter,
+    dsrGroupFilter,
+    sourceScopeFilter,
+    search,
+    sortConfig,
+    page,
+    colConfigType,
+  ]);
 
   const dateFmt = data.settings.reports.dateFormat;
   const pageSize = Number(data.settings.reports.rowsPerPage) || 15;
   const ageingDays = Number(data.settings.tatConfig.ageingAlertDays) || 15;
 
+  const unifiedScopePool = useMemo(() => {
+    if (segmentContext === 'Import') {
+      return unifiedJobs.filter((u) => u.impExp === 'Import');
+    }
+    if (segmentContext === 'Export') {
+      return unifiedJobs.filter((u) => u.impExp === 'Export');
+    }
+    return unifiedJobs;
+  }, [unifiedJobs, segmentContext]);
+
+  const isUnifiedTab = tab === 'CustomerDSR' || tab === 'BillingPartyDSR';
+
+  const unifiedFiltered = useMemo(() => {
+    const start = dateMode === 'single' ? reportDate : dateMode === 'range' ? fromDate : '';
+    const end = dateMode === 'single' ? reportDate : dateMode === 'range' ? toDate : '';
+    const q = search.trim().toLowerCase();
+
+    return unifiedScopePool.filter((u) => {
+      if (sourceScopeFilter !== 'All' && u.sourceScope !== sourceScopeFilter) return false;
+      if ((start || end) && !isDateInRange(u.jobRefDate, start, end)) return false;
+      if (customerFilter !== 'All' && u.customerName !== customerFilter) return false;
+      if (billingPartyFilter !== 'All' && u.billingParty !== billingPartyFilter) return false;
+      if (q) {
+        const hit =
+          u.jobNo.toLowerCase().includes(q) ||
+          u.customerName.toLowerCase().includes(q) ||
+          u.billingParty.toLowerCase().includes(q) ||
+          u.consigneeShipper.toLowerCase().includes(q) ||
+          u.shipmentDetails.toLowerCase().includes(q) ||
+          (u.vesselFlight || '').toLowerCase().includes(q) ||
+          u.pendingActions.toLowerCase().includes(q);
+        if (!hit) return false;
+      }
+      return true;
+    });
+  }, [unifiedScopePool, sourceScopeFilter, dateMode, reportDate, fromDate, toDate, customerFilter, billingPartyFilter, search]);
+
+  const unifiedGroupStats = useMemo(() => {
+    const custMap = new Map();
+    const bpMap = new Map();
+
+    unifiedFiltered.forEach((u) => {
+      if (!custMap.has(u.customerName)) {
+        custMap.set(u.customerName, {
+          name: u.customerName,
+          total: 0,
+          imp: 0,
+          exp: 0,
+          live: 0,
+          outTat: 0,
+          unbilled: 0,
+          lastUpdated: u.lastUpdated || '',
+        });
+      }
+      const c = custMap.get(u.customerName);
+      c.total += 1;
+      if (u.impExp === 'Import') c.imp += 1;
+      else c.exp += 1;
+      if (u.isLive) c.live += 1;
+      if (u.isOutOfTat) c.outTat += 1;
+      if (u.isUnbilled) c.unbilled += 1;
+      if (u.lastUpdated && (!c.lastUpdated || u.lastUpdated > c.lastUpdated)) c.lastUpdated = u.lastUpdated;
+
+      if (!bpMap.has(u.billingParty)) {
+        bpMap.set(u.billingParty, {
+          name: u.billingParty,
+          total: 0,
+          linkedCustomersSet: new Set(),
+          live: 0,
+          outTat: 0,
+          unbilled: 0,
+        });
+      }
+      const b = bpMap.get(u.billingParty);
+      b.total += 1;
+      b.linkedCustomersSet.add(u.customerName);
+      if (u.isLive) b.live += 1;
+      if (u.isOutOfTat) b.outTat += 1;
+      if (u.isUnbilled) b.unbilled += 1;
+    });
+
+    const customers = Array.from(custMap.values()).sort((a, b) => b.total - a.total);
+    const billingParties = Array.from(bpMap.values())
+      .map((b) => ({
+        ...b,
+        linkedCustomersCount: b.linkedCustomersSet.size,
+        linkedCustomersList: Array.from(b.linkedCustomersSet).sort(),
+      }))
+      .sort((a, b) => b.total - a.total);
+
+    return { customers, billingParties };
+  }, [unifiedFiltered]);
+
+  const unifiedSorted = useMemo(() => {
+    const list = [...unifiedFiltered];
+    const { key, direction } = sortConfig;
+    const mul = direction === 'asc' ? 1 : -1;
+    list.sort((a, b) => String(a[key] ?? '').localeCompare(String(b[key] ?? '')) * mul);
+    return list;
+  }, [unifiedFiltered, sortConfig]);
+
+  const unifiedTotalPages = Math.max(1, Math.ceil(unifiedSorted.length / pageSize));
+  const unifiedSafePage = Math.min(page, unifiedTotalPages);
+  const unifiedPaginated = unifiedSorted.slice((unifiedSafePage - 1) * pageSize, unifiedSafePage * pageSize);
+
+  const importOnlyChaJobs = useMemo(
+    () => computedImportJobs.filter((j) => String(j.jobType || '').trim() === 'Import'),
+    [computedImportJobs]
+  );
+
+  const exportOnlyChaJobs = useMemo(
+    () => computedExportJobs.filter((j) => String(j.jobType || '').trim() === 'Export'),
+    [computedExportJobs]
+  );
+
   const isImportTab = tab === 'Import';
-  const sourceJobs = isImportTab ? computedImportJobs : computedExportJobs;
+  const sourceJobs = isImportTab ? importOnlyChaJobs : exportOnlyChaJobs;
   const dsrColumnsConfig = isImportTab ? data.dsrColumnsImport : data.dsrColumnsExport;
+
+  const activeSegment =
+    segmentContext !== 'All'
+      ? segmentContext
+      : tab === 'Import'
+      ? 'Import'
+      : tab === 'Export'
+      ? 'Export'
+      : 'All';
 
   const activeColumns = useMemo(() => {
     if (viewMode === 'Internal') {
@@ -294,11 +647,52 @@ export default function DsrPage() {
     setBillingPartyFilter('All');
     setExecFilter('All');
     setDsrGroupFilter('All');
+    setSourceScopeFilter('All');
     setSearch('');
     setPage(1);
   };
 
   const handleDownloadCsv = () => {
+    if (tab === 'CustomerDSR') {
+      const custCounts = Object.fromEntries(unifiedGroupStats.customers.map((c) => [c.name, c.total]));
+      const headers = [
+        'Customer Name', 'Total Jobs', 'Job Number', 'Import / Export', 'Shipment Mode', 'Shipment Type',
+        'Consignee / Shipper', 'Vessel / Flight', 'ETD', 'ETA', 'Current Job Status',
+        'Arrival / Departure Status', 'TAT Status', 'Billing Status', 'Last Updated',
+      ];
+      const rows = unifiedSorted.map((u) => [
+        u.customerName, custCounts[u.customerName] || 1, u.jobNo, u.impExp, u.mode, u.shipmentType,
+        u.consigneeShipper, u.vesselFlight, formatDate(u.etd, dateFmt), formatDate(u.eta, dateFmt),
+        u.currentStatus, u.arrivalDepartureStatus, u.tatStatus, u.billingStatus,
+        u.lastUpdated ? formatDate(u.lastUpdated, dateFmt) : '—',
+      ]);
+      const filePrefix = segmentContext !== 'All' ? `KPS_${segmentContext}` : 'KPS';
+      exportToCsv(`${filePrefix}_Customer_Wise_DSR.csv`, headers, rows);
+      notify(`Exported ${segmentContext !== 'All' ? `${segmentContext} ` : ''}Customer-wise DSR CSV (${rows.length} unified jobs).`, 'success', 'DSR Exported');
+      return;
+    }
+    if (tab === 'BillingPartyDSR') {
+      const bpMap = Object.fromEntries(unifiedGroupStats.billingParties.map((b) => [b.name, b]));
+      const headers = [
+        'Billing Party', 'Total Jobs', 'Linked Customers', 'Job Number', 'Import / Export', 'Shipment Mode',
+        'Shipment Details', 'ETD', 'ETA', 'Current Status', 'TAT Status', 'Billing Status', 'Pending Actions',
+      ];
+      const rows = unifiedSorted.map((u) => {
+        const meta = bpMap[u.billingParty];
+        return [
+          u.billingParty,
+          meta?.total || 1,
+          meta ? meta.linkedCustomersList.join('; ') : u.customerName,
+          u.jobNo, u.impExp, u.mode, u.shipmentDetails,
+          formatDate(u.etd, dateFmt), formatDate(u.eta, dateFmt),
+          u.currentStatus, u.tatStatus, u.billingStatus, u.pendingActions,
+        ];
+      });
+      const filePrefix = segmentContext !== 'All' ? `KPS_${segmentContext}` : 'KPS';
+      exportToCsv(`${filePrefix}_Billing_Party_Wise_DSR.csv`, headers, rows);
+      notify(`Exported ${segmentContext !== 'All' ? `${segmentContext} ` : ''}Billing Party-wise DSR CSV (${rows.length} unified jobs).`, 'success', 'DSR Exported');
+      return;
+    }
     const headers = activeColumns.map((c) => c.caption);
     const rows = sortedJobs.map((j) =>
       activeColumns.map((col) => getDsrFieldValue(j, col.key, dateFmt))
@@ -309,13 +703,75 @@ export default function DsrPage() {
 
   const switchTab = (nextTab) => {
     setTab(nextTab);
+    if (nextTab === 'Import') setColConfigType('Import');
+    else if (nextTab === 'Export') setColConfigType('Export');
+    setSourceScopeFilter('All');
+    if (segmentContext === 'All') {
+      setCustomerFilter('All');
+      setBillingPartyFilter('All');
+      setExecFilter('All');
+      setDsrGroupFilter('All');
+      setSearch('');
+    }
+    setPage(1);
+  };
+
+  const resetToGeneralDsr = () => {
+    setSegmentContext('All');
+    setOriginPage(null);
+    setTab('CustomerDSR');
+    setSourceScopeFilter('All');
     setCustomerFilter('All');
     setBillingPartyFilter('All');
     setExecFilter('All');
     setDsrGroupFilter('All');
     setSearch('');
+    setDateMode('all');
     setPage(1);
   };
+
+  const handleBackToSegment = () => {
+    const target =
+      originPage || (activeSegment === 'Import' ? 'import-jobs' : activeSegment === 'Export' ? 'export-jobs' : 'dashboard');
+    navigateTo(target, { restoreFilters: true });
+  };
+
+  const headerTitle =
+    activeSegment === 'Import'
+      ? 'Import DSR – Import Job Details'
+      : activeSegment === 'Export'
+      ? 'Export DSR – Export Job Details'
+      : 'Daily Status Report (Customer-wise & Billing Party-wise DSR)';
+
+  const headerDescription =
+    activeSegment === 'Import'
+      ? `Import-only Daily Status Report filtered by job classification (${importOnlyChaJobs.length} Import CHA jobs · ${unifiedScopePool.length} unified Import jobs).`
+      : activeSegment === 'Export'
+      ? `Export-only Daily Status Report filtered by job classification (${exportOnlyChaJobs.length} Export CHA jobs · ${unifiedScopePool.length} unified Export jobs).`
+      : `Unified Customer-wise & Billing Party-wise DSR backed by ${unifiedJobs.length} deduplicated jobs across Import, Export & FF, plus DSR_COLUMNS registers.`;
+
+  const availableTabs =
+    segmentContext === 'Import'
+      ? [
+          { id: 'Import', label: `Import CHA DSR (${importOnlyChaJobs.length})` },
+          { id: 'CustomerDSR', label: `Customer-wise Import DSR (${unifiedScopePool.length})` },
+          { id: 'BillingPartyDSR', label: `Billing Party-wise Import DSR (${unifiedScopePool.length})` },
+          { id: 'Columns', label: 'DSR Columns Config' },
+        ]
+      : segmentContext === 'Export'
+      ? [
+          { id: 'Export', label: `Export CHA DSR (${exportOnlyChaJobs.length})` },
+          { id: 'CustomerDSR', label: `Customer-wise Export DSR (${unifiedScopePool.length})` },
+          { id: 'BillingPartyDSR', label: `Billing Party-wise Export DSR (${unifiedScopePool.length})` },
+          { id: 'Columns', label: 'DSR Columns Config' },
+        ]
+      : [
+          { id: 'CustomerDSR', label: `Customer-wise DSR (${unifiedJobs.length})` },
+          { id: 'BillingPartyDSR', label: `Billing Party-wise DSR (${unifiedJobs.length})` },
+          { id: 'Import', label: `Import CHA DSR (${importOnlyChaJobs.length})` },
+          { id: 'Export', label: `Export CHA DSR (${exportOnlyChaJobs.length})` },
+          { id: 'Columns', label: 'DSR Columns Config' },
+        ];
 
   return (
     <div className="space-y-5">
@@ -327,9 +783,9 @@ export default function DsrPage() {
               <p className="text-xs text-slate-600">{data.settings.company.address}</p>
             </div>
             <div className="text-right text-xs text-slate-700">
-              <div className="font-semibold text-sm">{tab} Daily Status Report (DSR)</div>
+              <div className="font-semibold text-sm">{headerTitle}</div>
               <div className="text-[11px] text-slate-500">
-                View: {viewMode} · {summary.total} record(s)
+                Segment: {activeSegment} · View: {isUnifiedTab ? tab : viewMode} · {isUnifiedTab ? unifiedSorted.length : summary.total} record(s)
               </div>
             </div>
           </div>
@@ -337,47 +793,99 @@ export default function DsrPage() {
       )}
 
       <PageHeader
-        title="Daily Status Report (Import & Export DSR)"
-        description="Separate Import DSR and Export DSR modules driven by DSR_COLUMNS visibility rules and live Excel records."
+        title={headerTitle}
+        description={headerDescription}
         actions={
-          tab !== 'Columns' && (
-            <>
+          <div className="flex flex-wrap items-center gap-2">
+            {(activeSegment === 'Import' || activeSegment === 'Export') && (
               <button
                 type="button"
-                onClick={handleDownloadCsv}
+                onClick={handleBackToSegment}
                 className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-md hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors whitespace-nowrap"
               >
-                <IconDownload className="w-3.5 h-3.5" />
-                <span>Export {tab} DSR CSV</span>
+                <IconChevronLeft className="w-3.5 h-3.5" />
+                <span>{activeSegment === 'Import' ? 'Back to Import' : 'Back to Export'}</span>
               </button>
-              <button
-                type="button"
-                onClick={() => window.print()}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-white bg-blue-700 hover:bg-blue-800 rounded-md transition-colors whitespace-nowrap"
-              >
-                <IconPrint className="w-3.5 h-3.5" />
-                <span>Print / Save PDF</span>
-              </button>
-            </>
-          )
+            )}
+            {tab !== 'Columns' && (
+              <>
+                <button
+                  type="button"
+                  onClick={handleDownloadCsv}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-md hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors whitespace-nowrap"
+                >
+                  <IconDownload className="w-3.5 h-3.5" />
+                  <span>
+                    Download {isUnifiedTab ? `${activeSegment === 'All' ? '' : `${activeSegment} `}${tab === 'CustomerDSR' ? 'Customer' : 'Billing Party'}` : tab} DSR CSV
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-white bg-blue-700 hover:bg-blue-800 rounded-md transition-colors whitespace-nowrap"
+                >
+                  <IconPrint className="w-3.5 h-3.5" />
+                  <span>Print / Save PDF</span>
+                </button>
+              </>
+            )}
+          </div>
         }
       />
+
+      {/* Visible Segment Context Indicator */}
+      <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <span
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-semibold border ${
+              activeSegment === 'Import'
+                ? 'bg-blue-50 text-blue-800 border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800'
+                : activeSegment === 'Export'
+                ? 'bg-indigo-50 text-indigo-800 border-indigo-200 dark:bg-indigo-950/60 dark:text-indigo-300 dark:border-indigo-800'
+                : 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'
+            }`}
+          >
+            <FileSpreadsheet className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span>
+              {activeSegment === 'Import'
+                ? 'Active Segment: Import DSR (Import Only)'
+                : activeSegment === 'Export'
+                ? 'Active Segment: Export DSR (Export Only)'
+                : 'Active Segment: All Operations (General DSR)'}
+            </span>
+          </span>
+          <span className="text-slate-500 dark:text-slate-400">
+            {activeSegment === 'Import'
+              ? `Filtered strictly to Import records (${tab === 'Import' ? `${sortedJobs.length} shown of ${importOnlyChaJobs.length}` : `${unifiedSorted.length} shown of ${unifiedScopePool.length}`})`
+              : activeSegment === 'Export'
+              ? `Filtered strictly to Export records (${tab === 'Export' ? `${sortedJobs.length} shown of ${exportOnlyChaJobs.length}` : `${unifiedSorted.length} shown of ${unifiedScopePool.length}`})`
+              : `Showing unified Import, Export & Freight Forwarding records (${unifiedJobs.length} unique jobs)`}
+          </span>
+        </div>
+        {segmentContext !== 'All' && (
+          <button
+            type="button"
+            onClick={resetToGeneralDsr}
+            className="text-xs font-medium text-blue-700 dark:text-blue-400 hover:underline no-print whitespace-nowrap"
+          >
+            View All Operations (General DSR)
+          </button>
+        )}
+      </div>
 
       {/* Module Tabs */}
       <div className="flex flex-wrap items-center justify-between gap-3 no-print">
         <div className="flex flex-wrap items-center gap-1.5">
-          {[
-            { id: 'Import', label: `Import DSR (${computedImportJobs.length})` },
-            { id: 'Export', label: `Export DSR (${computedExportJobs.length})` },
-            { id: 'Columns', label: 'DSR Columns Config (DSR_COLUMNS)' },
-          ].map((t) => (
+          {availableTabs.map((t) => (
             <button
               key={t.id}
               type="button"
               onClick={() => switchTab(t.id)}
               className={`px-3.5 py-2 text-xs font-medium rounded-md border transition-colors whitespace-nowrap ${
                 tab === t.id
-                  ? 'bg-[#0B1B3B] text-white border-[#0B1B3B] dark:bg-blue-700 dark:border-blue-700'
+                  ? activeSegment === 'Export'
+                    ? 'bg-indigo-700 text-white border-indigo-700 dark:bg-indigo-600 dark:border-indigo-600'
+                    : 'bg-[#0B1B3B] text-white border-[#0B1B3B] dark:bg-blue-700 dark:border-blue-700'
                   : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:border-slate-300'
               }`}
             >
@@ -386,7 +894,7 @@ export default function DsrPage() {
           ))}
         </div>
 
-        {tab !== 'Columns' && (
+        {tab !== 'Columns' && !isUnifiedTab && (
           <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-950 rounded-md border border-slate-200 dark:border-slate-800 text-xs">
             <button
               type="button"
@@ -414,7 +922,404 @@ export default function DsrPage() {
         )}
       </div>
 
-      {tab === 'Columns' ? (
+      {isUnifiedTab ? (
+        <div className="space-y-5">
+          {/* Shared Unified Filter Bar (No duplicate jobs between Customer DSR and Billing Party DSR) */}
+          <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4 space-y-3 no-print">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-100 dark:bg-slate-950 rounded-md border border-slate-200 dark:border-slate-800 text-xs">
+                {[
+                  { id: 'all', label: 'All Dates' },
+                  { id: 'single', label: 'Single Date' },
+                  { id: 'range', label: 'Date Range' },
+                ].map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => { setDateMode(m.id); setPage(1); }}
+                    className={`px-3 py-1 rounded font-medium transition-colors ${
+                      dateMode === m.id
+                        ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
+                        : 'text-slate-600 dark:text-slate-400'
+                    }`}
+                  >
+                    {m.label}
+                  </button>
+                ))}
+              </div>
+              <div className="flex items-center gap-3 text-xs">
+                <span className="text-slate-500">
+                  Single source pool: <strong className="text-slate-800 dark:text-slate-200">{unifiedScopePool.length} {segmentContext !== 'All' ? `${segmentContext} ` : ''}unique jobs</strong> (no duplication)
+                </span>
+                <button
+                  type="button"
+                  onClick={resetFilters}
+                  className="font-medium text-blue-700 dark:text-blue-400 hover:underline"
+                >
+                  Reset Filters
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+              {dateMode === 'single' && (
+                <div>
+                  <label className="block text-[11px] font-medium text-slate-500 mb-1">Report Date</label>
+                  <input
+                    type="date"
+                    value={reportDate}
+                    onChange={(e) => { setReportDate(e.target.value); setPage(1); }}
+                    className="w-full px-2.5 py-1.5 text-xs font-mono rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+                  />
+                </div>
+              )}
+              {dateMode === 'range' && (
+                <>
+                  <div>
+                    <label className="block text-[11px] font-medium text-slate-500 mb-1">From Date</label>
+                    <input
+                      type="date"
+                      value={fromDate}
+                      onChange={(e) => { setFromDate(e.target.value); setPage(1); }}
+                      className="w-full px-2.5 py-1.5 text-xs font-mono rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-slate-500 mb-1">To Date</label>
+                    <input
+                      type="date"
+                      value={toDate}
+                      onChange={(e) => { setToDate(e.target.value); setPage(1); }}
+                      className="w-full px-2.5 py-1.5 text-xs font-mono rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+                    />
+                  </div>
+                </>
+              )}
+
+              <div className="relative">
+                <label className="block text-[11px] font-medium text-slate-500 mb-1">Search DSR</label>
+                <IconSearch className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 bottom-2 pointer-events-none" />
+                <input
+                  type="text"
+                  value={search}
+                  onChange={(e) => { setSearch(e.target.value); setPage(1); }}
+                  placeholder="Job No, Customer, Billing Party..."
+                  className="w-full pl-8 pr-2.5 py-1.5 text-xs rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-medium text-slate-500 mb-1">Source Register</label>
+                <select
+                  value={sourceScopeFilter}
+                  onChange={(e) => { setSourceScopeFilter(e.target.value); setPage(1); }}
+                  className="w-full px-2.5 py-1.5 text-xs rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+                >
+                  <option value="All">
+                    {segmentContext === 'Import'
+                      ? `All Import Operations (${unifiedScopePool.length})`
+                      : segmentContext === 'Export'
+                      ? `All Export Operations (${unifiedScopePool.length})`
+                      : `All Operations (${unifiedScopePool.length})`}
+                  </option>
+                  {segmentContext !== 'Export' && <option value="Import CHA">Import CHA</option>}
+                  {segmentContext !== 'Import' && <option value="Export CHA">Export CHA</option>}
+                  <option value="Freight Forwarding">Freight Forwarding</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-medium text-slate-500 mb-1">Customer</label>
+                <select
+                  value={customerFilter}
+                  onChange={(e) => { setCustomerFilter(e.target.value); setPage(1); }}
+                  className="w-full px-2.5 py-1.5 text-xs rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+                >
+                  <option value="All">All Customers ({unifiedGroupStats.customers.length})</option>
+                  {unifiedGroupStats.customers.map((c) => (
+                    <option key={c.name} value={c.name}>{c.name} ({c.total})</option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-medium text-slate-500 mb-1">Billing Party</label>
+                <select
+                  value={billingPartyFilter}
+                  onChange={(e) => { setBillingPartyFilter(e.target.value); setPage(1); }}
+                  className="w-full px-2.5 py-1.5 text-xs rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+                >
+                  <option value="All">All Billing Parties ({unifiedGroupStats.billingParties.length})</option>
+                  {unifiedGroupStats.billingParties.map((b) => (
+                    <option key={b.name} value={b.name}>{b.name} ({b.total})</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          </section>
+
+          {/* Group Summary Table (Customer-wise OR Billing Party-wise) */}
+          {tab === 'CustomerDSR' ? (
+            <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
+              <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                    Customer-wise DSR Summary ({unifiedGroupStats.customers.length} distinct Customers · Click any customer to drill down)
+                  </h2>
+                  <p className="text-[11px] text-slate-500">
+                    Preserves exact customer entities separately (including TVS and FWD when present in source data).
+                  </p>
+                </div>
+                {customerFilter !== 'All' && (
+                  <button
+                    type="button"
+                    onClick={() => { setCustomerFilter('All'); setPage(1); }}
+                    className="text-xs font-medium text-blue-700 dark:text-blue-400 hover:underline"
+                  >
+                    Show All Customers
+                  </button>
+                )}
+              </div>
+              <div className="overflow-x-auto max-h-72">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead className="bg-slate-50 dark:bg-slate-950/60 border-b border-slate-200 dark:border-slate-800 sticky top-0">
+                    <tr>
+                      <th className="px-3.5 py-2 font-semibold">Customer Name</th>
+                      <th className="px-3 py-2 font-semibold text-right">Total Jobs</th>
+                      <th className="px-3 py-2 font-semibold text-right">Import</th>
+                      <th className="px-3 py-2 font-semibold text-right">Export</th>
+                      <th className="px-3 py-2 font-semibold text-right">Live</th>
+                      <th className="px-3 py-2 font-semibold text-right">Out of TAT</th>
+                      <th className="px-3 py-2 font-semibold text-right">Unbilled</th>
+                      <th className="px-3.5 py-2 font-semibold">Last Updated</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {unifiedGroupStats.customers.slice(0, 60).map((c) => (
+                      <tr
+                        key={c.name}
+                        onClick={() => { setCustomerFilter(customerFilter === c.name ? 'All' : c.name); setPage(1); }}
+                        className={`cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50 ${customerFilter === c.name ? 'bg-blue-50/70 dark:bg-blue-950/30' : ''}`}
+                      >
+                        <td className="px-3.5 py-2 font-medium text-blue-700 dark:text-blue-400 max-w-[240px] truncate" title={c.name}>{c.name}</td>
+                        <td className="px-3 py-2 text-right font-mono font-semibold">{c.total}</td>
+                        <td className="px-3 py-2 text-right font-mono">{c.imp}</td>
+                        <td className="px-3 py-2 text-right font-mono">{c.exp}</td>
+                        <td className="px-3 py-2 text-right font-mono text-amber-700 dark:text-amber-400">{c.live}</td>
+                        <td className="px-3 py-2 text-right font-mono text-rose-600">{c.outTat}</td>
+                        <td className="px-3 py-2 text-right font-mono text-amber-700">{c.unbilled}</td>
+                        <td className="px-3.5 py-2 font-mono">{c.lastUpdated ? formatDate(c.lastUpdated, dateFmt) : '—'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          ) : (
+            <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
+              <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                    Billing Party-wise DSR Summary ({unifiedGroupStats.billingParties.length} Billing Parties · Click any row to inspect linked jobs)
+                  </h2>
+                  <p className="text-[11px] text-slate-500">
+                    Sourced from the exact same underlying job pool as Customer-wise DSR without job duplication.
+                  </p>
+                </div>
+                {billingPartyFilter !== 'All' && (
+                  <button
+                    type="button"
+                    onClick={() => { setBillingPartyFilter('All'); setPage(1); }}
+                    className="text-xs font-medium text-blue-700 dark:text-blue-400 hover:underline"
+                  >
+                    Show All Billing Parties
+                  </button>
+                )}
+              </div>
+              <div className="overflow-x-auto max-h-72">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead className="bg-slate-50 dark:bg-slate-950/60 border-b border-slate-200 dark:border-slate-800 sticky top-0">
+                    <tr>
+                      <th className="px-3.5 py-2 font-semibold">Billing Party</th>
+                      <th className="px-3 py-2 font-semibold text-right">Total Jobs</th>
+                      <th className="px-3 py-2 font-semibold">Linked Customers</th>
+                      <th className="px-3 py-2 font-semibold text-right">Live</th>
+                      <th className="px-3 py-2 font-semibold text-right">Out of TAT</th>
+                      <th className="px-3 py-2 font-semibold text-right">Unbilled</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {unifiedGroupStats.billingParties.slice(0, 60).map((b) => (
+                      <tr
+                        key={b.name}
+                        onClick={() => { setBillingPartyFilter(billingPartyFilter === b.name ? 'All' : b.name); setPage(1); }}
+                        className={`cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50 ${billingPartyFilter === b.name ? 'bg-blue-50/70 dark:bg-blue-950/30' : ''}`}
+                      >
+                        <td className="px-3.5 py-2 font-medium text-blue-700 dark:text-blue-400 max-w-[220px] truncate" title={b.name}>{b.name}</td>
+                        <td className="px-3 py-2 text-right font-mono font-semibold">{b.total}</td>
+                        <td className="px-3 py-2 max-w-[300px] truncate text-slate-600 dark:text-slate-300" title={b.linkedCustomersList.join(', ')}>
+                          <span className="font-mono font-semibold mr-1">({b.linkedCustomersCount})</span>
+                          {b.linkedCustomersList.join(', ')}
+                        </td>
+                        <td className="px-3 py-2 text-right font-mono text-amber-700 dark:text-amber-400">{b.live}</td>
+                        <td className="px-3 py-2 text-right font-mono text-rose-600">{b.outTat}</td>
+                        <td className="px-3 py-2 text-right font-mono text-amber-700">{b.unbilled}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
+
+          {/* Detailed Job-Level Drill-Down Table */}
+          <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
+            <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                {tab === 'CustomerDSR' ? 'Customer-wise DSR Job Drill-Down' : 'Billing Party-wise DSR Job Drill-Down'} ({unifiedSorted.length} jobs)
+              </h3>
+              <span className="text-xs text-slate-500">Click CHA row to inspect job timeline modal</span>
+            </div>
+
+            {unifiedScopePool.length === 0 ? (
+              <EmptyState
+                title={segmentContext !== 'All' ? `No ${segmentContext} DSR records found` : 'No DSR records available'}
+                description={
+                  segmentContext !== 'All'
+                    ? `There are currently no ${segmentContext} records available in the DSR dataset.`
+                    : 'Import CSV data or add operational jobs to populate the DSR.'
+                }
+                actionLabel={
+                  segmentContext === 'Import'
+                    ? 'Back to Import'
+                    : segmentContext === 'Export'
+                    ? 'Back to Export'
+                    : undefined
+                }
+                onAction={segmentContext !== 'All' ? handleBackToSegment : undefined}
+              />
+            ) : unifiedPaginated.length === 0 ? (
+              <EmptyState
+                title="No jobs match current DSR filters"
+                description={`Reset filters to view all matching ${segmentContext !== 'All' ? `${segmentContext} ` : ''}DSR records.`}
+                actionLabel="Reset Filters"
+                onAction={resetFilters}
+              />
+            ) : (
+              <>
+                <div className="overflow-x-auto">
+                  {tab === 'CustomerDSR' ? (
+                    <table className="w-full text-left border-collapse text-xs min-w-[1380px]">
+                      <thead className="bg-slate-50 dark:bg-slate-950/60 border-b border-slate-200 dark:border-slate-800">
+                        <tr>
+                          <SortableTh label="Customer Name" sortKey="customerName" sortConfig={sortConfig} onSort={handleSort} />
+                          <th className="px-3 py-2.5 font-semibold text-right">Cust Jobs</th>
+                          <SortableTh label="Job Number" sortKey="jobNo" sortConfig={sortConfig} onSort={handleSort} />
+                          <th className="px-3 py-2.5 font-semibold">Import / Export</th>
+                          <th className="px-3 py-2.5 font-semibold">Mode</th>
+                          <th className="px-3 py-2.5 font-semibold">Shipment Type</th>
+                          <th className="px-3 py-2.5 font-semibold">Consignee / Shipper</th>
+                          <th className="px-3 py-2.5 font-semibold">Vessel / Flight</th>
+                          <th className="px-3 py-2.5 font-semibold">ETD</th>
+                          <th className="px-3 py-2.5 font-semibold">ETA</th>
+                          <th className="px-3 py-2.5 font-semibold">Current Status</th>
+                          <th className="px-3 py-2.5 font-semibold">Arrival / Dep Status</th>
+                          <th className="px-3 py-2.5 font-semibold">TAT Status</th>
+                          <th className="px-3 py-2.5 font-semibold">Billing Status</th>
+                          <th className="px-3 py-2.5 font-semibold">Last Updated</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                        {unifiedPaginated.map((u) => {
+                          const cTotal = unifiedGroupStats.customers.find((c) => c.name === u.customerName)?.total || 1;
+                          return (
+                            <tr
+                              key={u._uniqueKey}
+                              onClick={() => u.rawRecord && setSelectedJobModal(u.rawRecord)}
+                              className={u.rawRecord ? 'cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50' : ''}
+                            >
+                              <td className="px-3.5 py-2 font-medium max-w-[180px] truncate" title={u.customerName}>{u.customerName}</td>
+                              <td className="px-3 py-2 text-right font-mono">{cTotal}</td>
+                              <td className="px-3 py-2 font-mono font-semibold text-blue-700 dark:text-blue-400 whitespace-nowrap">{u.jobNo}</td>
+                              <td className="px-3 py-2">{u.impExp}</td>
+                              <td className="px-3 py-2">{u.mode || 'Not Specified'}</td>
+                              <td className="px-3 py-2 max-w-[130px] truncate">{u.shipmentType}</td>
+                              <td className="px-3 py-2 max-w-[150px] truncate" title={u.consigneeShipper}>{u.consigneeShipper}</td>
+                              <td className="px-3 py-2 max-w-[140px] truncate">{u.vesselFlight || '—'}</td>
+                              <td className="px-3 py-2 font-mono whitespace-nowrap">{u.etd ? formatDate(u.etd, dateFmt) : '—'}</td>
+                              <td className="px-3 py-2 font-mono whitespace-nowrap">{u.eta ? formatDate(u.eta, dateFmt) : '—'}</td>
+                              <td className="px-3 py-2 whitespace-nowrap"><StatusLabel status={u.currentStatus} /></td>
+                              <td className="px-3 py-2 whitespace-nowrap">{u.arrivalDepartureStatus}</td>
+                              <td className="px-3 py-2 whitespace-nowrap"><StatusLabel status={u.tatStatus} /></td>
+                              <td className="px-3 py-2 whitespace-nowrap">{u.billingStatus}</td>
+                              <td className="px-3 py-2 font-mono whitespace-nowrap">{u.lastUpdated ? formatDate(u.lastUpdated, dateFmt) : '—'}</td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  ) : (
+                    <table className="w-full text-left border-collapse text-xs min-w-[1320px]">
+                      <thead className="bg-slate-50 dark:bg-slate-950/60 border-b border-slate-200 dark:border-slate-800">
+                        <tr>
+                          <SortableTh label="Billing Party" sortKey="billingParty" sortConfig={sortConfig} onSort={handleSort} />
+                          <th className="px-3 py-2.5 font-semibold text-right">BP Jobs</th>
+                          <th className="px-3 py-2.5 font-semibold">Linked Customers</th>
+                          <SortableTh label="Job Number" sortKey="jobNo" sortConfig={sortConfig} onSort={handleSort} />
+                          <th className="px-3 py-2.5 font-semibold">Import / Export</th>
+                          <th className="px-3 py-2.5 font-semibold">Mode</th>
+                          <th className="px-3 py-2.5 font-semibold">Shipment Details</th>
+                          <th className="px-3 py-2.5 font-semibold">ETD</th>
+                          <th className="px-3 py-2.5 font-semibold">ETA</th>
+                          <th className="px-3 py-2.5 font-semibold">Current Status</th>
+                          <th className="px-3 py-2.5 font-semibold">TAT Status</th>
+                          <th className="px-3 py-2.5 font-semibold">Billing Status</th>
+                          <th className="px-3 py-2.5 font-semibold">Pending Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                        {unifiedPaginated.map((u) => {
+                          const meta = unifiedGroupStats.billingParties.find((b) => b.name === u.billingParty);
+                          return (
+                            <tr
+                              key={u._uniqueKey}
+                              onClick={() => u.rawRecord && setSelectedJobModal(u.rawRecord)}
+                              className={u.rawRecord ? 'cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50' : ''}
+                            >
+                              <td className="px-3.5 py-2 font-medium max-w-[180px] truncate" title={u.billingParty}>{u.billingParty}</td>
+                              <td className="px-3 py-2 text-right font-mono">{meta?.total || 1}</td>
+                              <td className="px-3 py-2 max-w-[170px] truncate" title={meta ? meta.linkedCustomersList.join(', ') : u.customerName}>
+                                {meta ? meta.linkedCustomersList.join(', ') : u.customerName}
+                              </td>
+                              <td className="px-3 py-2 font-mono font-semibold text-blue-700 dark:text-blue-400 whitespace-nowrap">{u.jobNo}</td>
+                              <td className="px-3 py-2">{u.impExp}</td>
+                              <td className="px-3 py-2">{u.mode || 'Not Specified'}</td>
+                              <td className="px-3 py-2 max-w-[160px] truncate" title={u.shipmentDetails}>{u.shipmentDetails}</td>
+                              <td className="px-3 py-2 font-mono whitespace-nowrap">{u.etd ? formatDate(u.etd, dateFmt) : '—'}</td>
+                              <td className="px-3 py-2 font-mono whitespace-nowrap">{u.eta ? formatDate(u.eta, dateFmt) : '—'}</td>
+                              <td className="px-3 py-2 whitespace-nowrap"><StatusLabel status={u.currentStatus} /></td>
+                              <td className="px-3 py-2 whitespace-nowrap"><StatusLabel status={u.tatStatus} /></td>
+                              <td className="px-3 py-2 whitespace-nowrap">{u.billingStatus}</td>
+                              <td className="px-3 py-2 max-w-[180px] truncate text-amber-700 dark:text-amber-400 font-medium">{u.pendingActions}</td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  )}
+                </div>
+                <PaginationBar
+                  page={unifiedSafePage}
+                  totalPages={unifiedTotalPages}
+                  totalItems={unifiedSorted.length}
+                  pageSize={pageSize}
+                  onPageChange={setPage}
+                />
+              </>
+            )}
+          </section>
+        </div>
+      ) : tab === 'Columns' ? (
         <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
           <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
             <div>
@@ -683,10 +1588,17 @@ export default function DsrPage() {
               <span className="text-xs font-mono tabular-nums text-slate-500">{sortedJobs.length} record(s)</span>
             </div>
 
-            {paginatedJobs.length === 0 ? (
+            {sourceJobs.length === 0 ? (
+              <EmptyState
+                title={`No ${isImportTab ? 'Import' : 'Export'} DSR records found`}
+                description={`There are currently no ${isImportTab ? 'Import' : 'Export'} jobs available in the system.`}
+                actionLabel={isImportTab ? 'Back to Import' : 'Back to Export'}
+                onAction={handleBackToSegment}
+              />
+            ) : paginatedJobs.length === 0 ? (
               <EmptyState
                 title={`No ${tab} DSR records match the selected filters`}
-                description="Reset filters or switch date range."
+                description={`Reset filters or switch date range to view all ${sourceJobs.length} ${tab} DSR records.`}
                 actionLabel="Reset Filters"
                 onAction={resetFilters}
               />

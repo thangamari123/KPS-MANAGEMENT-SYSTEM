@@ -124,7 +124,11 @@ export function getStatusTone(status) {
     s === 'success' ||
     s === 'active' ||
     s === 'meeting target' ||
-    s === 'exceeding'
+    s === 'exceeding' ||
+    s === 'refund credited' ||
+    s === 'in load' ||
+    s === 'arrived' ||
+    s === 'submitted'
   ) {
     return {
       text: 'text-emerald-700 dark:text-emerald-400',
@@ -150,7 +154,18 @@ export function getStatusTone(status) {
     s === 'buy not booked' ||
     s === 'under examination' ||
     s === 'partial failure' ||
-    s === 'needs attention'
+    s === 'needs attention' ||
+    s === 'deposit pending' ||
+    s === 'feedback pending' ||
+    s === 'refund awaited' ||
+    s === 'yet to arrive' ||
+    s === 'on arrival' ||
+    s === 'not in load' ||
+    s === 'maintenance' ||
+    s === 'no driver' ||
+    s === 'no load' ||
+    s === 'status not updated' ||
+    s === 'not filed'
   ) {
     return {
       text: 'text-amber-700 dark:text-amber-400',
@@ -172,7 +187,10 @@ export function getStatusTone(status) {
     s === 'critical' ||
     s === 'loss' ||
     s === 'lost' ||
-    s === 'no sale – cost only'
+    s === 'no sale – cost only' ||
+    s === 'out of tat' ||
+    s === 'e error' ||
+    s === 's error'
   ) {
     return {
       text: 'text-rose-700 dark:text-rose-400',

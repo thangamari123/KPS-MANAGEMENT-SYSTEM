@@ -11,16 +11,17 @@ export function StatusLabel({ status }) {
   );
 }
 
-export function PageHeader({ title, description, actions }) {
+export function PageHeader({ title, description, subtitle, actions }) {
+  const desc = description || subtitle;
   return (
     <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between pb-5 border-b border-slate-200 dark:border-slate-800">
       <div>
         <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
           {title}
         </h1>
-        {description && (
+        {desc && (
           <p className="mt-1 text-sm text-slate-600 dark:text-slate-400 max-w-2xl">
-            {description}
+            {desc}
           </p>
         )}
       </div>
@@ -57,10 +58,12 @@ export function SortableTh({ label, sortKey, sortConfig, onSort, align = 'left' 
   );
 }
 
-export function PaginationBar({ page, totalPages, totalItems, pageSize, onPageChange }) {
-  if (totalItems === 0) return null;
-  const start = (page - 1) * pageSize + 1;
-  const end = Math.min(totalItems, page * pageSize);
+export function PaginationBar({ page, currentPage, totalPages, totalItems, pageSize = 15, onPageChange }) {
+  if (!totalItems) return null;
+  const computedTotalPages = Math.max(1, totalPages || Math.ceil(totalItems / (Number(pageSize) || 15)));
+  const activePage = Math.min(Math.max(1, Number(page ?? currentPage ?? 1) || 1), computedTotalPages);
+  const start = (activePage - 1) * pageSize + 1;
+  const end = Math.min(totalItems, activePage * pageSize);
 
   return (
     <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-4 py-3 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs text-slate-600 dark:text-slate-400 no-print">
@@ -71,20 +74,20 @@ export function PaginationBar({ page, totalPages, totalItems, pageSize, onPageCh
       <div className="flex items-center gap-1.5">
         <button
           type="button"
-          onClick={() => onPageChange(Math.max(1, page - 1))}
-          disabled={page <= 1}
+          onClick={() => onPageChange(Math.max(1, activePage - 1))}
+          disabled={activePage <= 1}
           className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors whitespace-nowrap"
         >
           <IconChevronLeft className="w-3.5 h-3.5" />
           <span>Previous</span>
         </button>
         <span className="px-2.5 py-1 tabular-nums font-medium text-slate-700 dark:text-slate-200">
-          Page {page} / {totalPages}
+          Page {activePage} / {computedTotalPages}
         </span>
         <button
           type="button"
-          onClick={() => onPageChange(Math.min(totalPages, page + 1))}
-          disabled={page >= totalPages}
+          onClick={() => onPageChange(Math.min(computedTotalPages, activePage + 1))}
+          disabled={activePage >= computedTotalPages}
           className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors whitespace-nowrap"
         >
           <span>Next</span>

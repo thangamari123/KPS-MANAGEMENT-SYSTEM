@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../context/AppContext.jsx';
 import { Modal, StatusLabel } from './CommonUI.jsx';
-import { formatDate, formatINR } from '../utils/formatters.js';
+import { formatDate, formatINR, REFERENCE_TODAY } from '../utils/formatters.js';
 
 function InfoRow({ label, value, mono = false }) {
   return (
@@ -23,6 +23,13 @@ export default function JobDetailModal() {
     if (selectedJobModal) {
       setDraft({
         userName: selectedJobModal.userName || '',
+        customerName: selectedJobModal.customerName || '',
+        billingParty: selectedJobModal.billingParty || '',
+        supplierName: selectedJobModal.supplierName || '',
+        mode: selectedJobModal.mode || '',
+        shipmentType: selectedJobModal.shipmentType || '',
+        containerSize: selectedJobModal.containerSize || '',
+        manualStatus: selectedJobModal.manualStatus || '',
         docRecDate: selectedJobModal.docRecDate || '',
         jobDate: selectedJobModal.jobDate || '',
         arrivalDate: selectedJobModal.arrivalDate || '',
@@ -65,9 +72,35 @@ export default function JobDetailModal() {
     e.preventDefault();
     const patch = {
       ...draft,
+      isDemoSample: Boolean(job.isDemoSample),
       buy: draft.buy !== '' ? Number(draft.buy) : null,
       sell: draft.sell !== '' ? Number(draft.sell) : null,
       invoiceAmount: draft.invoiceAmount !== '' ? Number(draft.invoiceAmount) : null,
+    };
+    updateJob(job.jobType, job.id, patch);
+    setEditMode(false);
+  };
+
+  const handleMarkCompleted = () => {
+    const today = REFERENCE_TODAY;
+    const baseDate = job.jobDate || job.docRecDate || today;
+    const patch = {
+      isDemoSample: Boolean(job.isDemoSample),
+      manualStatus: 'Completed',
+      ...(isImport
+        ? {
+            arrivalDate: job.arrivalDate && job.arrivalDate <= today ? job.arrivalDate : baseDate,
+            oocDate: job.oocDate || baseDate,
+            docsToAccountsDate: job.docsToAccountsDate || today,
+            serviceInvoiceDate: job.serviceInvoiceDate || today,
+            serviceInvoiceNo: job.serviceInvoiceNo || `COMP/${job.jobNo || job.id}`,
+          }
+        : {
+            docsToAccountsDate: job.docsToAccountsDate || today,
+            serviceInvoiceDate: job.serviceInvoiceDate || today,
+            serviceInvoiceNo: job.serviceInvoiceNo || `COMP/${job.jobNo || job.id}`,
+            docDispatchDate: job.docDispatchDate || today,
+          }),
     };
     updateJob(job.jobType, job.id, patch);
     setEditMode(false);
@@ -99,7 +132,16 @@ export default function JobDetailModal() {
           >
             Delete Record
           </button>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {!editMode && job.jobStatus !== 'Completed' && (
+              <button
+                type="button"
+                onClick={handleMarkCompleted}
+                className="px-3.5 py-2 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-md transition-colors"
+              >
+                ✓ Mark Completed
+              </button>
+            )}
             {!editMode ? (
               <button
                 type="button"
@@ -169,6 +211,73 @@ export default function JobDetailModal() {
 
             {isImport ? (
               <>
+                <div>
+                  <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">Supplier</label>
+                  <input
+                    value={draft.supplierName}
+                    onChange={(e) => setDraft({ ...draft, supplierName: e.target.value })}
+                    placeholder="e.g. Royal"
+                    className="w-full px-2.5 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                  />
+                </div>
+                <div>
+                  <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">Mode</label>
+                  <select
+                    value={draft.mode}
+                    onChange={(e) =>
+                      setDraft({
+                        ...draft,
+                        mode: e.target.value,
+                        shipmentType: e.target.value === 'Air' ? 'Air' : draft.shipmentType === 'Air' ? 'FCL' : draft.shipmentType,
+                        containerSize: e.target.value === 'Air' ? 'Air' : draft.containerSize === 'Air' ? "20'" : draft.containerSize,
+                      })
+                    }
+                    className="w-full px-2.5 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                  >
+                    <option value="">Not Set</option>
+                    <option value="Ocean">Ocean</option>
+                    <option value="Air">Air</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">Load / Size (FCL·LCL / 20&apos;·40&apos;)</label>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <select
+                      value={draft.shipmentType}
+                      onChange={(e) => setDraft({ ...draft, shipmentType: e.target.value })}
+                      className="w-full px-2 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                    >
+                      <option value="">Type</option>
+                      <option value="FCL">FCL</option>
+                      <option value="LCL">LCL</option>
+                      <option value="Air">Air</option>
+                    </select>
+                    <select
+                      value={draft.containerSize}
+                      onChange={(e) => setDraft({ ...draft, containerSize: e.target.value })}
+                      className="w-full px-2 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                    >
+                      <option value="">Size</option>
+                      <option value="20'">20&apos;</option>
+                      <option value="40'">40&apos;</option>
+                      <option value="Air">Air</option>
+                    </select>
+                  </div>
+                </div>
+                <div>
+                  <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">Status Override</label>
+                  <select
+                    value={draft.manualStatus}
+                    onChange={(e) => setDraft({ ...draft, manualStatus: e.target.value })}
+                    className="w-full px-2.5 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                  >
+                    <option value="">Auto from Dates</option>
+                    <option value="Completed">Completed</option>
+                    <option value="In Progress">In Progress</option>
+                    <option value="Customs Pending">Customs Pending</option>
+                    <option value="Delayed">Delayed</option>
+                  </select>
+                </div>
                 <div>
                   <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">Vessel / Flight Arrival</label>
                   <input
@@ -388,6 +497,15 @@ export default function JobDetailModal() {
               </h3>
               <div>
                 <InfoRow label="Job No" value={job.jobNo || '(Blank)'} mono />
+                {isImport && <InfoRow label="Supplier" value={job.supplierName || '—'} />}
+                {isImport && (
+                  <InfoRow
+                    label="Mode / Load / Container"
+                    value={
+                      [job.mode, job.shipmentType, job.containerSize].filter(Boolean).join(' · ') || '—'
+                    }
+                  />
+                )}
                 <InfoRow label="Executive (User Name)" value={job.userName} />
                 <InfoRow label="Customer Name" value={job.customerName} />
                 {isImport && <InfoRow label="Billing Party" value={job.billingParty} />}

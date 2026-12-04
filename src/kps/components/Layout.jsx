@@ -1,38 +1,37 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
-import { useApp } from '../context/AppContext.jsx';
 import {
-  IconDashboard,
-  IconImport,
-  IconExport,
-  IconDsr,
-  IconKpi,
-  IconReports,
-  IconSync,
-  IconMasters,
-  IconSettings,
-  IconSearch,
-  IconBell,
-  IconMenu,
-  IconClose,
-  IconChevronDown,
-  IconChevronLeft,
-  IconChevronRight,
-  IconLogout,
-  IconShip,
-} from './Icons.jsx';
+  LayoutDashboard,
+  ArrowDownToLine,
+  ArrowUpFromLine,
+  Briefcase,
+  Target,
+  BarChart3,
+  RefreshCw,
+  Settings,
+  Search,
+  Bell,
+  Menu,
+  X,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  LogOut,
+  Ship,
+  User,
+  RotateCcw,
+} from 'lucide-react';
+import { useApp } from '../context/AppContext.jsx';
 import { formatDate } from '../utils/formatters.js';
 
 export const NAV_ITEMS = [
-  { id: 'dashboard', label: 'Dashboard', icon: IconDashboard },
-  { id: 'import-jobs', label: 'Import Jobs', icon: IconImport },
-  { id: 'export-jobs', label: 'Export Jobs', icon: IconExport },
-  { id: 'freight-forwarding', label: 'Freight Forwarding & P&L', icon: IconShip },
-  { id: 'dsr', label: 'DSR', icon: IconDsr },
-  { id: 'kpi-kra', label: 'KPI / KRA', icon: IconKpi },
-  { id: 'reports', label: 'Reports', icon: IconReports },
-  { id: 'integration-sync', label: 'Data Import & Sync', icon: IconSync },
-  { id: 'masters', label: 'Masters', icon: IconMasters },
-  { id: 'settings', label: 'Settings', icon: IconSettings },
+  { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { id: 'import-jobs', label: 'Import', icon: ArrowDownToLine },
+  { id: 'export-jobs', label: 'Export', icon: ArrowUpFromLine },
+  { id: 'freight-forwarding', label: 'Freight Forwarding & P&L', icon: Briefcase },
+  { id: 'kpi-kra', label: 'KPI / KRA', icon: Target },
+  { id: 'reports', label: 'Reports', icon: BarChart3 },
+  { id: 'integration-sync', label: 'Data Import & Sync', icon: RefreshCw },
+  { id: 'settings', label: 'Settings', icon: Settings },
 ];
 
 export default function Layout({ children }) {
@@ -49,6 +48,7 @@ export default function Layout({ children }) {
 
   const [collapsed, setCollapsed] = useState(Boolean(data.settings.theme.sidebarCollapsedDefault));
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [globalQuery, setGlobalQuery] = useState('');
   const [searchFocused, setSearchFocused] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
@@ -147,11 +147,11 @@ export default function Layout({ children }) {
     .toUpperCase();
 
   return (
-    <div className="min-h-screen flex bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
+    <div className="min-h-screen flex bg-[#F7F9FC] dark:bg-slate-950 text-[#172033] dark:text-slate-100">
       {/* Mobile Drawer Backdrop */}
       {mobileOpen && (
         <div
-          className="fixed inset-0 z-40 bg-slate-950/50 lg:hidden no-print"
+          className="fixed inset-0 z-40 bg-slate-950/60 backdrop-blur-[1px] lg:hidden no-print"
           onClick={() => setMobileOpen(false)}
           aria-hidden="true"
         />
@@ -159,24 +159,31 @@ export default function Layout({ children }) {
 
       {/* Left Sidebar (Desktop Fixed/Collapsible + Mobile Drawer) */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 flex flex-col bg-[#0B1B3B] text-slate-200 border-r border-slate-800/80 transition-all duration-200 no-print ${
-          mobileOpen ? 'translate-x-0 w-[250px]' : '-translate-x-full lg:translate-x-0'
-        } ${collapsed ? 'lg:w-[72px]' : 'lg:w-[250px]'}`}
+        className={`fixed inset-y-0 left-0 z-50 flex flex-col bg-[#0B1733] text-slate-200 border-r border-white/[0.08] transition-all duration-200 no-print ${
+          mobileOpen ? 'translate-x-0 w-[260px]' : '-translate-x-full lg:translate-x-0'
+        } ${collapsed ? 'lg:w-[72px]' : 'lg:w-[260px]'}`}
       >
-        {/* Brand Area */}
-        <div className="h-14 flex items-center justify-between px-4 border-b border-white/10 shrink-0">
+        {/* Brand Header */}
+        <div className="h-16 flex items-center justify-between px-4 border-b border-white/[0.08] shrink-0">
           <button
             type="button"
             onClick={() => handleNavClick('dashboard')}
-            className="flex items-center gap-2.5 min-w-0 text-left"
+            className={`flex items-center gap-3 min-w-0 text-left group ${
+              collapsed ? 'lg:mx-auto' : ''
+            }`}
           >
-            <div className="w-8 h-8 rounded-md bg-blue-600/30 border border-blue-400/30 flex items-center justify-center text-blue-200 shrink-0">
-              <IconShip className="w-4 h-4" />
+            <div className="w-8 h-8 rounded-lg bg-[#2563EB] flex items-center justify-center text-white shadow-sm shrink-0">
+              <Ship className="w-[18px] h-[18px]" strokeWidth={1.85} />
             </div>
             {!collapsed && (
-              <span className="text-sm font-semibold tracking-tight text-white truncate whitespace-nowrap">
-                KPS Logistics
-              </span>
+              <div className="min-w-0">
+                <span className="block text-[15px] font-semibold tracking-tight text-white whitespace-nowrap leading-tight">
+                  KPS Logistics
+                </span>
+                <span className="block text-[11px] font-medium text-slate-400 whitespace-nowrap leading-tight mt-0.5">
+                  Operations &amp; P&amp;L
+                </span>
+              </div>
             )}
           </button>
 
@@ -184,14 +191,14 @@ export default function Layout({ children }) {
             type="button"
             onClick={() => setMobileOpen(false)}
             aria-label="Close navigation menu"
-            className="lg:hidden p-1.5 rounded text-slate-300 hover:text-white hover:bg-white/10"
+            className="lg:hidden p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-[#142448] transition-colors"
           >
-            <IconClose className="w-4 h-4" />
+            <X className="w-4 h-4" strokeWidth={1.75} />
           </button>
         </div>
 
         {/* Navigation Links */}
-        <nav className="flex-1 overflow-y-auto py-3 px-2.5 space-y-0.5" aria-label="Primary Navigation">
+        <nav className="flex-1 overflow-y-auto py-4 px-3 space-y-1" aria-label="Primary Navigation">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const isActive = activeNav === item.id;
@@ -201,33 +208,41 @@ export default function Layout({ children }) {
                 type="button"
                 onClick={() => handleNavClick(item.id)}
                 title={collapsed ? item.label : undefined}
-                className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-md text-sm font-medium transition-colors whitespace-nowrap ${
+                aria-current={isActive ? 'page' : undefined}
+                className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-[13.5px] font-medium transition-colors whitespace-nowrap ${
                   isActive
-                    ? 'bg-blue-700 text-white'
-                    : 'text-slate-300 hover:bg-white/8 hover:text-white'
+                    ? 'bg-[#1D4ED8] text-white shadow-sm'
+                    : 'text-slate-300 hover:bg-[#142448] hover:text-white'
                 } ${collapsed ? 'lg:justify-center lg:px-2' : ''}`}
               >
-                <Icon className="w-4 h-4 shrink-0" />
-                <span className={collapsed ? 'lg:hidden truncate' : 'truncate'}>{item.label}</span>
+                <Icon
+                  className={`w-[18px] h-[18px] shrink-0 ${
+                    isActive ? 'text-white' : 'text-slate-400'
+                  }`}
+                  strokeWidth={1.75}
+                />
+                <span className={collapsed ? 'lg:hidden leading-snug' : 'leading-snug'}>
+                  {item.label}
+                </span>
               </button>
             );
           })}
         </nav>
 
         {/* Sidebar Collapse Footer */}
-        <div className="p-2.5 border-t border-white/10 hidden lg:block">
+        <div className="p-3 border-t border-white/[0.08] hidden lg:block shrink-0">
           <button
             type="button"
             onClick={() => setCollapsed((c) => !c)}
-            className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-md text-xs text-slate-300 hover:text-white hover:bg-white/8 transition-colors"
+            className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-xs font-medium text-slate-400 hover:text-white hover:bg-[#142448] transition-colors"
             aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
           >
             {collapsed ? (
-              <IconChevronRight className="w-4 h-4" />
+              <ChevronRight className="w-4 h-4" strokeWidth={1.75} />
             ) : (
               <>
-                <IconChevronLeft className="w-4 h-4" />
-                <span>Collapse Sidebar</span>
+                <ChevronLeft className="w-4 h-4" strokeWidth={1.75} />
+                <span>Collapse sidebar</span>
               </>
             )}
           </button>
@@ -237,78 +252,306 @@ export default function Layout({ children }) {
       {/* Main Column */}
       <div
         className={`flex-1 flex flex-col min-w-0 transition-all duration-200 ${
-          collapsed ? 'lg:pl-[72px]' : 'lg:pl-[250px]'
+          collapsed ? 'lg:pl-[72px]' : 'lg:pl-[260px]'
         } print-full-width`}
       >
         {/* Top Navigation Bar */}
-        <header className="sticky top-0 z-30 h-14 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 sm:px-6 flex items-center justify-between gap-4 no-print">
-          {/* Left: Mobile trigger + Breadcrumb */}
-          <div className="flex items-center gap-3 min-w-0">
-            <button
-              type="button"
-              onClick={() => setMobileOpen(true)}
-              aria-label="Open navigation menu"
-              className="lg:hidden p-2 -ml-1.5 rounded-md text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
-            >
-              <IconMenu className="w-5 h-5" />
-            </button>
-            <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs sm:text-sm min-w-0">
+        <header className="sticky top-0 z-30 bg-white dark:bg-slate-900 border-b border-[#E2E8F0] dark:border-slate-800 no-print">
+          <div className="h-16 px-4 sm:px-6 flex items-center justify-between gap-4">
+            {/* Left: Mobile trigger + Breadcrumb */}
+            <div className="flex items-center gap-3 min-w-0">
               <button
                 type="button"
-                onClick={() => navigateTo('dashboard')}
-                className="text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white whitespace-nowrap hidden sm:inline"
+                onClick={() => setMobileOpen(true)}
+                aria-label="Open navigation menu"
+                className="lg:hidden p-2 -ml-2 rounded-lg text-[#64748B] hover:text-[#172033] hover:bg-[#F7F9FC] dark:text-slate-300 dark:hover:bg-slate-800 transition-colors"
               >
-                KPS Logistics
+                <Menu className="w-5 h-5" strokeWidth={1.75} />
               </button>
-              <span className="text-slate-300 dark:text-slate-600 hidden sm:inline">/</span>
-              <span className="font-semibold text-slate-900 dark:text-slate-100 truncate">
-                {currentNavItem.label}
-              </span>
-            </nav>
+              <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs sm:text-sm min-w-0">
+                <button
+                  type="button"
+                  onClick={() => navigateTo('dashboard')}
+                  className="text-[#64748B] dark:text-slate-400 hover:text-[#172033] dark:hover:text-white font-medium whitespace-nowrap hidden sm:inline transition-colors"
+                >
+                  KPS Logistics
+                </button>
+                <ChevronRight className="w-3.5 h-3.5 text-slate-400 dark:text-slate-600 hidden sm:inline shrink-0" strokeWidth={1.75} />
+                <span className="font-semibold text-[#172033] dark:text-slate-100 truncate">
+                  {currentNavItem.label}
+                </span>
+              </nav>
+            </div>
+
+            {/* Right: Search + Notifications + User Profile */}
+            <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+              {/* Mobile Search Toggle */}
+              <button
+                type="button"
+                onClick={() => setMobileSearchOpen((o) => !o)}
+                aria-label="Toggle global search"
+                className="md:hidden p-2 rounded-lg text-[#64748B] hover:text-[#172033] hover:bg-[#F7F9FC] dark:text-slate-300 dark:hover:bg-slate-800 transition-colors"
+              >
+                <Search className="w-[18px] h-[18px]" strokeWidth={1.75} />
+              </button>
+
+              {/* Global Search (Desktop) */}
+              <div ref={searchRef} className="relative hidden md:block w-64 lg:w-80">
+                <Search className="w-4 h-4 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" strokeWidth={1.75} />
+                <input
+                  type="text"
+                  value={globalQuery}
+                  onFocus={() => setSearchFocused(true)}
+                  onChange={(e) => setGlobalQuery(e.target.value)}
+                  placeholder="Search Job No., Customer, SB/BE..."
+                  aria-label="Global job search"
+                  className="w-full pl-9 pr-8 py-2 text-xs rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-[#F7F9FC] dark:bg-slate-950 text-[#172033] dark:text-slate-100 placeholder:text-[#64748B] focus:outline-none focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/15 focus:bg-white dark:focus:bg-slate-900 transition-all"
+                />
+                {globalQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setGlobalQuery('')}
+                    aria-label="Clear search"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#64748B] hover:text-[#172033] dark:hover:text-white"
+                  >
+                    <X className="w-3.5 h-3.5" strokeWidth={1.75} />
+                  </button>
+                )}
+                {searchFocused && globalQuery.trim() && (
+                  <div className="absolute right-0 mt-2 w-80 bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800 rounded-xl shadow-lg overflow-hidden z-50">
+                    {searchResults.length === 0 ? (
+                      <div className="p-4 text-xs text-[#64748B] dark:text-slate-400 text-center">
+                        No matching jobs found for &ldquo;{globalQuery}&rdquo;.
+                      </div>
+                    ) : (
+                      <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                        {searchResults.map((job) => (
+                          <button
+                            key={job.id}
+                            type="button"
+                            onClick={() => {
+                              setSelectedJobModal(job);
+                              setSearchFocused(false);
+                              setGlobalQuery('');
+                            }}
+                            className="w-full text-left px-4 py-2.5 hover:bg-[#F7F9FC] dark:hover:bg-slate-800/70 transition-colors"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-xs font-semibold font-mono text-[#2563EB] dark:text-blue-400">
+                                {job.jobNo || '(Blank Job No)'}
+                              </span>
+                              <span className="text-[11px] text-[#64748B] dark:text-slate-400">
+                                {job.jobType} &middot; {formatDate(job.jobRefDate || job.jobDate)}
+                              </span>
+                            </div>
+                            <div className="mt-0.5 text-xs text-[#172033] dark:text-slate-300 truncate">
+                              {job.customerName || '—'}
+                            </div>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {/* Notifications Dropdown */}
+              <div ref={notifRef} className="relative">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setNotifOpen((o) => !o);
+                    setProfileOpen(false);
+                  }}
+                  aria-label="Operational notifications"
+                  className="relative p-2 rounded-lg text-[#64748B] hover:text-[#172033] hover:bg-[#F7F9FC] dark:text-slate-300 dark:hover:bg-slate-800 transition-colors"
+                >
+                  <Bell className="w-[18px] h-[18px]" strokeWidth={1.75} />
+                  {notifications.length > 0 && (
+                    <span className="absolute top-1 right-1 min-w-[16px] h-4 px-1 rounded-full bg-[#DC2626] text-white text-[10px] font-mono font-semibold flex items-center justify-center ring-2 ring-white dark:ring-slate-900">
+                      {notifications.length}
+                    </span>
+                  )}
+                </button>
+
+                {notifOpen && (
+                  <div className="absolute right-0 mt-2 w-80 max-w-[calc(100vw-2rem)] bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800 rounded-xl shadow-lg overflow-hidden z-50">
+                    <div className="px-4 py-3 border-b border-[#E2E8F0] dark:border-slate-800 flex items-center justify-between">
+                      <span className="text-xs font-semibold text-[#172033] dark:text-slate-100">
+                        Operational Alerts
+                      </span>
+                      <span className="text-[11px] font-mono font-medium px-2 py-0.5 rounded-full bg-[#F7F9FC] dark:bg-slate-800 text-[#64748B] dark:text-slate-300">
+                        {notifications.length} active
+                      </span>
+                    </div>
+                    {notifications.length === 0 ? (
+                      <div className="p-4 text-xs text-[#64748B] text-center">
+                        All operations and sync batches are nominal.
+                      </div>
+                    ) : (
+                      <div className="divide-y divide-slate-100 dark:divide-slate-800 max-h-72 overflow-y-auto">
+                        {notifications.map((n) => (
+                          <button
+                            key={n.id}
+                            type="button"
+                            onClick={n.action}
+                            className="w-full text-left px-4 py-3 hover:bg-[#F7F9FC] dark:hover:bg-slate-800/70 transition-colors"
+                          >
+                            <p className="text-xs font-medium text-[#172033] dark:text-slate-100">{n.title}</p>
+                            <p className="mt-0.5 text-[11px] text-[#64748B] dark:text-slate-400">{n.meta}</p>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              <div className="h-6 w-px bg-[#E2E8F0] dark:bg-slate-800 hidden sm:block" aria-hidden="true" />
+
+              {/* User Profile Dropdown */}
+              <div ref={profileRef} className="relative">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setProfileOpen((o) => !o);
+                    setNotifOpen(false);
+                  }}
+                  className="flex items-center gap-2.5 pl-1.5 pr-2 py-1.5 rounded-lg hover:bg-[#F7F9FC] dark:hover:bg-slate-800 transition-colors"
+                >
+                  <span className="w-8 h-8 rounded-lg bg-[#0B1733] dark:bg-[#1D4ED8] text-white text-xs font-semibold flex items-center justify-center shrink-0">
+                    {initials}
+                  </span>
+                  <span className="hidden sm:block text-left">
+                    <span className="block text-xs font-semibold text-[#172033] dark:text-slate-100 leading-tight whitespace-nowrap">
+                      {userProfile.name}
+                    </span>
+                    <span className="block text-[11px] text-[#64748B] dark:text-slate-400 leading-tight whitespace-nowrap mt-0.5">
+                      {userProfile.role}
+                    </span>
+                  </span>
+                  <ChevronDown className="w-3.5 h-3.5 text-[#64748B] hidden sm:block" strokeWidth={1.75} />
+                </button>
+
+                {profileOpen && (
+                  <div className="absolute right-0 mt-2 w-60 bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800 rounded-xl shadow-lg overflow-hidden z-50">
+                    <div className="px-4 py-3 border-b border-[#E2E8F0] dark:border-slate-800 bg-[#F7F9FC]/60 dark:bg-slate-950/40">
+                      <p className="text-xs font-semibold text-[#172033] dark:text-slate-100">{userProfile.name}</p>
+                      <p className="text-[11px] text-[#64748B] dark:text-slate-400 truncate mt-0.5">{userProfile.email}</p>
+                    </div>
+                    <div className="py-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setProfileOpen(false);
+                          navigateTo('settings');
+                        }}
+                        className="w-full flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-[#172033] dark:text-slate-200 hover:bg-[#F7F9FC] dark:hover:bg-slate-800 transition-colors"
+                      >
+                        <User className="w-3.5 h-3.5 text-[#64748B]" strokeWidth={1.75} />
+                        <span>Profile &amp; Preferences</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setProfileOpen(false);
+                          navigateTo('integration-sync');
+                        }}
+                        className="w-full flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-[#172033] dark:text-slate-200 hover:bg-[#F7F9FC] dark:hover:bg-slate-800 transition-colors"
+                      >
+                        <RefreshCw className="w-3.5 h-3.5 text-[#64748B]" strokeWidth={1.75} />
+                        <span>Data Import &amp; Sync</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setProfileOpen(false);
+                          requestConfirm({
+                            title: 'Restore Original Excel Dataset',
+                            message: 'This will restore all Import/Export jobs, FF Master, Purchase & Sales, Pricing KPI, Masters, and Settings back to the uploaded Excel CSV dataset. Continue?',
+                            confirmLabel: 'Restore Dataset',
+                            danger: true,
+                            onConfirm: resetDemoData,
+                          });
+                        }}
+                        className="w-full flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-[#D97706] dark:text-amber-400 hover:bg-amber-50/70 dark:hover:bg-slate-800 transition-colors"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" strokeWidth={1.75} />
+                        <span>Restore Excel Dataset</span>
+                      </button>
+                    </div>
+                    <div className="border-t border-[#E2E8F0] dark:border-slate-800 py-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setProfileOpen(false);
+                          logout();
+                        }}
+                        className="w-full flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-[#DC2626] dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors"
+                      >
+                        <LogOut className="w-3.5 h-3.5" strokeWidth={1.75} />
+                        <span>Sign Out</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
           </div>
 
-          {/* Right: Search + Notifications + User Profile */}
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-            {/* Global Search */}
-            <div ref={searchRef} className="relative hidden md:block w-60 lg:w-72">
-              <IconSearch className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                type="text"
-                value={globalQuery}
-                onFocus={() => setSearchFocused(true)}
-                onChange={(e) => setGlobalQuery(e.target.value)}
-                placeholder="Search Job No., Customer, SB/BE..."
-                aria-label="Global job search"
-                className="w-full pl-9 pr-3 py-1.5 text-xs rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:bg-white dark:focus:bg-slate-900"
-              />
-              {searchFocused && globalQuery.trim() && (
-                <div className="absolute right-0 mt-1.5 w-80 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg shadow-lg overflow-hidden z-50">
+          {/* Mobile Search Bar */}
+          {mobileSearchOpen && (
+            <div className="md:hidden px-4 pb-3 border-t border-[#E2E8F0] dark:border-slate-800 pt-2.5 bg-white dark:bg-slate-900">
+              <div className="relative">
+                <Search className="w-4 h-4 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" strokeWidth={1.75} />
+                <input
+                  type="text"
+                  value={globalQuery}
+                  onFocus={() => setSearchFocused(true)}
+                  onChange={(e) => setGlobalQuery(e.target.value)}
+                  placeholder="Search Job No., Customer, SB/BE..."
+                  aria-label="Global job search mobile"
+                  className="w-full pl-9 pr-8 py-2 text-xs rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-[#F7F9FC] dark:bg-slate-950 text-[#172033] dark:text-slate-100 placeholder:text-[#64748B] focus:outline-none focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/15 focus:bg-white dark:focus:bg-slate-900"
+                />
+                {globalQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setGlobalQuery('')}
+                    aria-label="Clear mobile search"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#64748B]"
+                  >
+                    <X className="w-3.5 h-3.5" strokeWidth={1.75} />
+                  </button>
+                )}
+              </div>
+              {globalQuery.trim() && (
+                <div className="mt-2 bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800 rounded-xl shadow-md overflow-hidden">
                   {searchResults.length === 0 ? (
-                    <div className="p-4 text-xs text-slate-500 dark:text-slate-400 text-center">
-                      No matching jobs found for "{globalQuery}".
+                    <div className="p-3 text-xs text-[#64748B] text-center">
+                      No matching jobs found for &ldquo;{globalQuery}&rdquo;.
                     </div>
                   ) : (
-                    <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                    <div className="divide-y divide-slate-100 dark:divide-slate-800 max-h-60 overflow-y-auto">
                       {searchResults.map((job) => (
                         <button
                           key={job.id}
                           type="button"
                           onClick={() => {
                             setSelectedJobModal(job);
-                            setSearchFocused(false);
+                            setMobileSearchOpen(false);
                             setGlobalQuery('');
                           }}
-                          className="w-full text-left px-3.5 py-2.5 hover:bg-slate-50 dark:hover:bg-slate-800/70 transition-colors"
+                          className="w-full text-left px-3.5 py-2.5 hover:bg-[#F7F9FC] dark:hover:bg-slate-800/70 transition-colors"
                         >
                           <div className="flex items-center justify-between gap-2">
-                            <span className="text-xs font-semibold font-mono text-blue-700 dark:text-blue-400">
+                            <span className="text-xs font-semibold font-mono text-[#2563EB]">
                               {job.jobNo || '(Blank Job No)'}
                             </span>
-                            <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                              {job.jobType} · {formatDate(job.jobRefDate || job.jobDate)}
+                            <span className="text-[11px] text-[#64748B]">
+                              {job.jobType} &middot; {formatDate(job.jobRefDate || job.jobDate)}
                             </span>
                           </div>
-                          <div className="mt-0.5 text-xs text-slate-700 dark:text-slate-300 truncate">
+                          <div className="mt-0.5 text-xs text-[#172033] dark:text-slate-300 truncate">
                             {job.customerName || '—'}
                           </div>
                         </button>
@@ -318,142 +561,7 @@ export default function Layout({ children }) {
                 </div>
               )}
             </div>
-
-            {/* Notifications Dropdown */}
-            <div ref={notifRef} className="relative">
-              <button
-                type="button"
-                onClick={() => {
-                  setNotifOpen((o) => !o);
-                  setProfileOpen(false);
-                }}
-                aria-label="Operational notifications"
-                className="relative p-2 rounded-md text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-              >
-                <IconBell className="w-4 h-4" />
-                {notifications.length > 0 && (
-                  <span className="absolute top-1 right-1 min-w-[16px] h-4 px-1 rounded-full bg-rose-600 text-white text-[10px] font-mono font-semibold flex items-center justify-center">
-                    {notifications.length}
-                  </span>
-                )}
-              </button>
-
-              {notifOpen && (
-                <div className="absolute right-0 mt-1.5 w-80 max-w-[calc(100vw-2rem)] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg shadow-lg overflow-hidden z-50">
-                  <div className="px-4 py-2.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-                    <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">
-                      Operational Alerts
-                    </span>
-                    <span className="text-[11px] font-mono text-slate-500">{notifications.length} active</span>
-                  </div>
-                  {notifications.length === 0 ? (
-                    <div className="p-4 text-xs text-slate-500 text-center">
-                      All operations and sync batches are nominal.
-                    </div>
-                  ) : (
-                    <div className="divide-y divide-slate-100 dark:divide-slate-800 max-h-72 overflow-y-auto">
-                      {notifications.map((n) => (
-                        <button
-                          key={n.id}
-                          type="button"
-                          onClick={n.action}
-                          className="w-full text-left px-4 py-2.5 hover:bg-slate-50 dark:hover:bg-slate-800/70 transition-colors"
-                        >
-                          <p className="text-xs font-medium text-slate-900 dark:text-slate-100">{n.title}</p>
-                          <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">{n.meta}</p>
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-
-            {/* User Profile Dropdown */}
-            <div ref={profileRef} className="relative">
-              <button
-                type="button"
-                onClick={() => {
-                  setProfileOpen((o) => !o);
-                  setNotifOpen(false);
-                }}
-                className="flex items-center gap-2 pl-1.5 pr-2 py-1 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-              >
-                <span className="w-7 h-7 rounded-md bg-[#0B1B3B] dark:bg-blue-700 text-white text-xs font-semibold flex items-center justify-center shrink-0">
-                  {initials}
-                </span>
-                <span className="hidden sm:block text-left">
-                  <span className="block text-xs font-semibold text-slate-900 dark:text-slate-100 leading-tight whitespace-nowrap">
-                    {userProfile.name}
-                  </span>
-                  <span className="block text-[11px] text-slate-500 dark:text-slate-400 leading-tight whitespace-nowrap">
-                    {userProfile.role}
-                  </span>
-                </span>
-                <IconChevronDown className="w-3.5 h-3.5 text-slate-400 hidden sm:block" />
-              </button>
-
-              {profileOpen && (
-                <div className="absolute right-0 mt-1.5 w-56 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg shadow-lg overflow-hidden z-50">
-                  <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800">
-                    <p className="text-xs font-semibold text-slate-900 dark:text-slate-100">{userProfile.name}</p>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">{userProfile.email}</p>
-                  </div>
-                  <div className="py-1">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setProfileOpen(false);
-                        navigateTo('settings');
-                      }}
-                      className="w-full text-left px-4 py-2 text-xs text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
-                    >
-                      Profile & Preferences
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setProfileOpen(false);
-                        navigateTo('integration-sync');
-                      }}
-                      className="w-full text-left px-4 py-2 text-xs text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
-                    >
-                      Data Import & Sync
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setProfileOpen(false);
-                        requestConfirm({
-                          title: 'Restore Original Excel Dataset',
-                          message: 'This will restore all Import/Export jobs, FF Master, Purchase & Sales, Pricing KPI, Masters, and Settings back to the uploaded Excel CSV dataset. Continue?',
-                          confirmLabel: 'Restore Dataset',
-                          danger: true,
-                          onConfirm: resetDemoData,
-                        });
-                      }}
-                      className="w-full text-left px-4 py-2 text-xs text-amber-700 dark:text-amber-400 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
-                    >
-                      Restore Excel Dataset
-                    </button>
-                  </div>
-                  <div className="border-t border-slate-200 dark:border-slate-800 py-1">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setProfileOpen(false);
-                        logout();
-                      }}
-                      className="w-full flex items-center gap-2 px-4 py-2 text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors"
-                    >
-                      <IconLogout className="w-3.5 h-3.5" />
-                      <span>Sign Out</span>
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
+          )}
         </header>
 
         {/* Main Content Viewport */}

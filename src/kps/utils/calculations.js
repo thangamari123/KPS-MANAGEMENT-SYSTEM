@@ -70,21 +70,40 @@ export function computeImportMetrics(job, tatConfig = DEFAULT_TAT_CONFIG, refTod
     (job.arrivalDate && job.arrivalDate <= refToday) || job.oocDate || job.deliveryDate
   );
   const arrivalStatus = arrived ? 'Arrived' : 'Yet to Arrive';
+  const operationalCompleted = Boolean(job.boeDate && arrived && job.docsToAccountsDate);
   const billingCompleted = Boolean(job.serviceInvoiceDate);
   const dsrGroup = billingCompleted ? 'Cleared' : 'Live';
 
-  const hasDateError =
+  const hasTatDateError =
     importTatStatus === 'Check Dates' ||
     financeTatStatus === 'Check Dates' ||
-    overallTatStatus === 'Check Dates' ||
-    (job.dataIssues && job.dataIssues.length > 0);
+    overallTatStatus === 'Check Dates';
+  const hasDateError = hasTatDateError || (job.dataIssues && job.dataIssues.length > 0);
 
-  // Operational status derived from actual milestone dates unless overridden
+  const isCompleted = Boolean(operationalCompleted && billingCompleted && !hasTatDateError);
+
+  // Mutually exclusive primary completion / SLA category:
+  // Total Jobs = Completed + Out of TAT + In TAT + Pending / Check Dates
+  let primaryCategory = 'Pending / Check Dates';
+  if (isCompleted) {
+    primaryCategory = 'Completed';
+  } else if (hasTatDateError || !job.boeDate || !job.docsToAccountsDate) {
+    primaryCategory = 'Pending / Check Dates';
+  } else if (
+    overallTatStatus === 'Delayed' ||
+    importTatStatus === 'Delayed' ||
+    financeTatStatus === 'Delayed'
+  ) {
+    primaryCategory = 'Out of TAT';
+  } else if (overallTatStatus === 'Within TAT' || importTatStatus === 'Within TAT') {
+    primaryCategory = 'In TAT';
+  }
+
+  // Operational status derived from primary classification & milestone dates unless explicitly overridden
   let jobStatus = job.manualStatus || '';
   if (!jobStatus) {
-    if (billingCompleted) jobStatus = 'Completed';
-    else if (importTatStatus === 'Delayed' || financeTatStatus === 'Delayed' || overallTatStatus === 'Delayed')
-      jobStatus = 'Delayed';
+    if (isCompleted) jobStatus = 'Completed';
+    else if (primaryCategory === 'Out of TAT') jobStatus = 'Delayed';
     else if (job.boeDate && !job.oocDate) jobStatus = 'Customs Pending';
     else jobStatus = 'In Progress';
   }
@@ -97,7 +116,21 @@ export function computeImportMetrics(job, tatConfig = DEFAULT_TAT_CONFIG, refTod
     ? 'Partially Billed'
     : 'Pending Billing';
 
-  const ageingDays = jobRefDate && !billingCompleted ? Math.max(0, diffDays(jobRefDate, refToday) || 0) : 0;
+  const ageingDays = jobRefDate && !isCompleted ? Math.max(0, diffDays(jobRefDate, refToday) || 0) : 0;
+
+  // Primary TAT status for active incomplete jobs (Completed jobs excluded from active In/Out TAT)
+  const jobTatStart = job.arrivalDate || job.boeDate || job.oocDate || '';
+  const jobTatEnd = job.serviceInvoiceDate || job.docsToAccountsDate || '';
+  const jobTatDays = jobTatStart && jobTatEnd ? diffDays(jobTatStart, jobTatEnd) : null;
+  const jobTatStatus = isCompleted
+    ? 'Completed'
+    : hasTatDateError
+    ? 'Check Dates'
+    : primaryCategory === 'Out of TAT'
+    ? 'Out of TAT'
+    : primaryCategory === 'In TAT'
+    ? 'In TAT'
+    : 'Pending';
 
   return {
     ...job,
@@ -107,18 +140,61 @@ export function computeImportMetrics(job, tatConfig = DEFAULT_TAT_CONFIG, refTod
     financeTatStatus,
     overallTatDays,
     overallTatStatus,
+    jobTatStart,
+    jobTatDays,
+    jobTatStatus,
     clearanceDays,
     deliveryDays,
     profit,
     jobRefDate,
+    arrived,
     arrivalStatus,
+    operationalCompleted,
     billingCompleted,
+    isCompleted,
+    primaryCategory,
     dsrGroup,
+    hasTatDateError,
     hasDateError,
     jobStatus,
     billingStatus,
     ageingDays,
   };
+}
+
+// Export_KPI_2.0 EGM Error / Completion classifier matching real Sheet1 col L values
+export function classifyExportEgm(job) {
+  if (job.egmCategory) {
+    return {
+      egmCategory: job.egmCategory,
+      egmErrorCode: job.egmErrorCode || job.egmStatus || '',
+    };
+  }
+  const raw = String(job.egmStatus || '').trim();
+  const upper = raw.toUpperCase();
+  if (!job.sbNo && !raw) {
+    return { egmCategory: 'Not Filed', egmErrorCode: '' };
+  }
+  if (!raw) {
+    return { egmCategory: 'Status Not Updated', egmErrorCode: '' };
+  }
+  if (upper === 'EGM' || upper === 'HIST' || upper === 'CLEARED' || upper === 'SCROLL_IN') {
+    return { egmCategory: 'Cleared', egmErrorCode: raw };
+  }
+  if (
+    upper === 'E ERROR' ||
+    upper === 'EGM_ERR' ||
+    /\/\s*E\b/.test(upper) ||
+    /\/\s*EC\b/.test(upper) ||
+    /\bEC$/.test(upper) ||
+    /\bE$/.test(upper)
+  ) {
+    return { egmCategory: 'E Error', egmErrorCode: raw };
+  }
+  if (upper === 'S ERROR' || /\bS$/.test(upper) || /\/\s*S\b/.test(upper)) {
+    return { egmCategory: 'S Error', egmErrorCode: raw };
+  }
+  return { egmCategory: 'Pending', egmErrorCode: raw };
 }
 
 // Export_KPI_2.0/Sheet1 formula engine
@@ -170,35 +246,72 @@ export function computeExportMetrics(job, tatConfig = DEFAULT_TAT_CONFIG, refTod
   const profit =
     job.buy !== null || job.sell !== null ? (Number(job.sell) || 0) - (Number(job.buy) || 0) : null;
 
-  // Export_KPI_2.0/Lists col M: =IF(Sheet1!D3="","",IF(Sheet1!S3="","Live",IF(Sheet1!U3="","Billed","Completed")))
-  const lifecycleStatus = !job.serviceInvoiceDate
+  // Operational billing lifecycle classification (separate from primary completion/TAT):
+  // Live = not yet service-invoiced | Billed = invoiced, doc dispatch pending | Completed = invoiced & doc dispatched
+  const isBilled = Boolean(job.serviceInvoiceDate);
+  const isDispatched = Boolean(job.docDispatchDate);
+  const lifecycleStatus = !isBilled
     ? 'Live'
-    : !job.docDispatchDate
+    : !isDispatched
     ? 'Billed'
     : 'Completed';
 
   const jobRefDate = job.jobDate || job.docRecDate || job.sbDate || '';
   const dsrGroup = lifecycleStatus === 'Live' ? 'Live' : 'Cleared';
 
-  const hasDateError =
+  const operationalCompleted = Boolean(
+    job.docRecDate && job.sbDate && job.leoDate && job.docsToAccountsDate
+  );
+
+  const hasTatDateError =
     exportTatStatus === 'Check Dates' ||
     financeTatStatus === 'Check Dates' ||
-    overallTatStatus === 'Check Dates' ||
-    (job.dataIssues && job.dataIssues.length > 0);
+    overallTatStatus === 'Check Dates';
+  const hasDateError = hasTatDateError || (job.dataIssues && job.dataIssues.length > 0);
+
+  // Completed requires ALL Export operational milestones + billing + required doc dispatch + clean dates
+  const isCompleted = Boolean(operationalCompleted && isBilled && isDispatched && !hasTatDateError);
+
+  const effectiveTat =
+    overallTatStatus === 'Within TAT' || overallTatStatus === 'Delayed'
+      ? overallTatStatus
+      : exportTatStatus;
+
+  // Mutually exclusive primary completion / SLA category:
+  // Total Jobs = Completed + Out of TAT + In TAT + Pending / Check Dates
+  let primaryCategory = 'Pending / Check Dates';
+  if (isCompleted) {
+    primaryCategory = 'Completed';
+  } else if (hasTatDateError || !operationalCompleted) {
+    primaryCategory = 'Pending / Check Dates';
+  } else if (effectiveTat === 'Delayed' || financeTatStatus === 'Delayed') {
+    primaryCategory = 'Out of TAT';
+  } else if (effectiveTat === 'Within TAT') {
+    primaryCategory = 'In TAT';
+  }
+
+  const jobTatStatus = isCompleted
+    ? 'Completed'
+    : hasTatDateError
+    ? 'Check Dates'
+    : primaryCategory === 'Out of TAT'
+    ? 'Out of TAT'
+    : primaryCategory === 'In TAT'
+    ? 'In TAT'
+    : 'Pending';
 
   let jobStatus = job.manualStatus || '';
   if (!jobStatus) {
-    if (lifecycleStatus === 'Completed') jobStatus = 'Completed';
-    else if (exportTatStatus === 'Delayed' || financeTatStatus === 'Delayed' || overallTatStatus === 'Delayed')
-      jobStatus = 'Delayed';
+    if (isCompleted) jobStatus = 'Completed';
+    else if (primaryCategory === 'Out of TAT') jobStatus = 'Delayed';
     else if (job.sbDate && !job.leoDate) jobStatus = 'Customs Pending';
     else jobStatus = 'In Progress';
   }
 
-  const billingStatus =
-    lifecycleStatus === 'Completed' || lifecycleStatus === 'Billed' ? 'Billed' : 'Pending Billing';
+  const billingStatus = isBilled ? 'Billed' : 'Pending Billing';
 
-  const ageingDays = jobRefDate && lifecycleStatus === 'Live' ? Math.max(0, diffDays(jobRefDate, refToday) || 0) : 0;
+  const ageingDays = jobRefDate && !isCompleted ? Math.max(0, diffDays(jobRefDate, refToday) || 0) : 0;
+  const egmInfo = classifyExportEgm(job);
 
   return {
     ...job,
@@ -210,13 +323,21 @@ export function computeExportMetrics(job, tatConfig = DEFAULT_TAT_CONFIG, refTod
     overallTatStatus,
     clearanceDays,
     profit,
+    isBilled,
+    isDispatched,
+    operationalCompleted,
+    isCompleted,
+    primaryCategory,
+    jobTatStatus,
     lifecycleStatus,
     jobRefDate,
     dsrGroup,
+    hasTatDateError,
     hasDateError,
     jobStatus,
     billingStatus,
     ageingDays,
+    ...egmInfo,
   };
 }
 
